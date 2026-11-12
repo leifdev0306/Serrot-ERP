@@ -1,0 +1,24 @@
+{% if page.has_other_pages %}
+<div class="d-flex justify-content-center mt-4">
+    <div class="pagination-glass">
+        {% if page.has_previous %}
+        <a href="?{{ extra_qs }}page=1" class="page-btn"><i class="fa-solid fa-angles-left"></i></a>
+        <a href="?{{ extra_qs }}page={{ page.previous_page_number }}" class="page-btn"><i class="fa-solid fa-chevron-left"></i></a>
+        {% endif %}
+        {% for num in page.paginator.page_range %}
+            {% if num == page.number %}
+                <span class="page-btn active">{{ num }}</span>
+            {% elif num > page.number|add:'-3' and num < page.number|add:'3' %}
+                <a href="?{{ extra_qs }}page={{ num }}" class="page-btn">{{ num }}</a>
+            {% endif %}
+        {% endfor %}
+        {% if page.has_next %}
+        <a href="?{{ extra_qs }}page={{ page.next_page_number }}" class="page-btn"><i class="fa-solid fa-chevron-right"></i></a>
+        <a href="?{{ extra_qs }}page={{ page.paginator.num_pages }}" class="page-btn"><i class="fa-solid fa-angles-right"></i></a>
+        {% endif %}
+    </div>
+</div>
+<p class="text-center mt-2" style="font-size:11px;color:var(--text-muted);">
+    Página {{ page.number }} de {{ page.paginator.num_pages }} · {{ page.paginator.count }} registro{{ page.paginator.count|pluralize }}
+</p>
+{% endif %}

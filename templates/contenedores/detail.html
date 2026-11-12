@@ -1,0 +1,495 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}{{ contenedor.numero_contenedor }} · SERROT{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <h1 class="container-heading">
+            <i class="fa-solid fa-box"></i>
+            <span class="num">{{ contenedor.numero_contenedor }}</span>
+            {% if contenedor.estado == 'DETENIDO' %}
+            <span class="badge-detenido"><i class="fa-solid fa-lock"></i> Detenido</span>
+            {% endif %}
+        </h1>
+        <p class="muted container-meta">
+            {{ contenedor.orden.numero }} · {{ contenedor.proveedor.nombre }}
+            {% if contenedor.naviera %} · {{ contenedor.naviera.nombre }}{% endif %}
+        </p>
+    </div>
+    <div class="container-actions">
+        {% if user_rol == 'ADMIN' or user_rol == 'OPERADOR' or user_rol == 'GESTOR_ADUANAL' or user_rol == 'LOGISTICA' %}
+        <form method="post" action="{% url 'contenedor_sync_tracking' contenedor.id %}">
+            {% csrf_token %}
+            <button id="sync-tracking-button" type="submit" class="btn-mini btn-tracking">
+                <i class="fa-solid fa-satellite-dish"></i> Sincronizar Tracking
+            </button>
+        </form>
+        {% endif %}
+        <a href="{% url 'export_pago_pdf' contenedor.id %}" class="btn-mini">
+            <i class="fa-solid fa-file-pdf"></i> PDF
+        </a>
+        <a href="{% url 'contenedor_editar' contenedor.id %}" class="btn-amber">
+            <i class="fa-solid fa-pen"></i> Editar
+        </a>
+        {% if contenedor.estado != 'DETENIDO' %}
+        <form method="post" action="{% url 'incidencia_detener' contenedor.id %}"
+              data-confirm="¿Detener este contenedor?">
+            {% csrf_token %}
+            <div class="field-enhanced stop-reason-field">
+                <label class="visually-hidden" for="stop-reason">Motivo para detener</label>
+                <input id="stop-reason" name="descripcion" class="custom-input stop-reason"
+                       placeholder="Motivo para detener" required>
+            </div>
+            <button type="submit" class="btn-mini stop-button">
+                <i class="fa-solid fa-pause"></i> Detener
+            </button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-label">Factura USD</div>
+        <div class="kpi-value">${{ contenedor.valor_factura_usd|floatformat:2|intcomma }}</div>
+        <div class="kpi-sub">{{ contenedor.get_estado_display }}</div>
+    </div>
+    <div class="kpi-card success">
+        <div class="kpi-label">Total pagado</div>
+        <div class="kpi-value">${{ contenedor.total_pagado|floatformat:2|intcomma }}</div>
+        <div class="kpi-sub">Históricos y pagos aplicados</div>
+    </div>
+    <div class="kpi-card {% if contenedor.pago_completo %}success{% else %}warn{% endif %}">
+        <div class="kpi-label">Saldo pendiente</div>
+        <div class="kpi-value">${{ contenedor.saldo_pendiente|floatformat:2|intcomma }}</div>
+        <div class="kpi-sub">
+            {% if contenedor.pago_completo %}
+            <i class="fa-solid fa-check"></i> Pago completo
+            {% else %}
+            Por liquidar
+            {% endif %}
+        </div>
+    </div>
+    <div class="kpi-card {% if contenedor.calcular_margen > 0 %}success{% else %}warn{% endif %}">
+        <div class="kpi-label">Margen estimado</div>
+        <div class="kpi-value">${{ contenedor.calcular_margen|floatformat:2|intcomma }}</div>
+        <div class="kpi-sub">
+            {% if contenedor.precio_venta_usd %}
+            Venta: ${{ contenedor.precio_venta_usd|floatformat:2|intcomma }}
+            {% else %}
+            Sin precio de venta
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="detail-grid">
+    <div class="detail-main-column">
+        <section class="dash-section">
+            <div class="section-header">
+                <h2><i class="fa-solid fa-money-bill-transfer"></i> Pagos</h2>
+                <a href="{% url 'pago_nuevo' %}?contenedor={{ contenedor.id }}" class="btn-mini">
+                    <i class="fa-solid fa-plus"></i> Pagar
+                </a>
+            </div>
+            <div class="table-contrast-wrapper">
+                <table class="table-contrast">
+                    <thead>
+                        <tr>
+                            <th>Tipo</th><th>Estado</th>
+                            <th class="text-end">Monto</th><th>Fecha</th><th>Referencia</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for payment in pagos %}
+                        <tr>
+                            <td>{{ payment.get_tipo_display }}</td>
+                            <td>
+                                {% if payment.estado == 'PAGADO' %}
+                                <span class="badge-success">
+                                    Pagado{% if payment.es_historico %} · Histórico{% endif %}
+                                </span>
+                                {% elif payment.estado == 'PENDIENTE' %}
+                                <span class="badge-warning">Pendiente</span>
+                                {% else %}
+                                <span class="badge-danger">{{ payment.get_estado_display }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end"><span class="num">${{ payment.monto_usd|floatformat:2|intcomma }}</span></td>
+                            <td>
+                                {% if payment.fecha_pago %}
+                                {{ payment.fecha_pago|date:"d M Y" }}
+                                {% elif payment.fecha_vencimiento %}
+                                Vence {{ payment.fecha_vencimiento|date:"d M Y" }}
+                                {% else %}
+                                —
+                                {% endif %}
+                            </td>
+                            <td><span class="num reference-value">{{ payment.numero_referencia|default:"—" }}</span></td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5">
+                                <div class="data-empty">
+                                    <i class="fa-solid fa-money-check"></i>
+                                    <h5>Sin pagos registrados</h5>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        {% if incidencias %}
+        <section class="dash-section detail-incidents">
+            <div class="section-header">
+                <h2><i class="fa-solid fa-triangle-exclamation"></i> Incidencias</h2>
+            </div>
+            {% for incident in incidencias %}
+            <div class="action-card {% if not incident.resuelta %}danger{% endif %}">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <div>
+                    <strong>{{ incident.descripcion|truncatechars:80 }}</strong>
+                    <p>{{ incident.fecha_creacion|date:"d M Y H:i" }}
+                        {% if incident.resuelta %} · <span class="resolved-label">Resuelta</span>{% endif %}
+                    </p>
+                </div>
+                {% if not incident.resuelta %}
+                <form method="post" action="{% url 'incidencia_resolver' incident.id %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-mini">
+                        <i class="fa-solid fa-check"></i> Resolver
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </section>
+        {% endif %}
+    </div>
+
+    <aside class="detail-panel">
+        <div class="section-header detail-panel-heading">
+            <h2><i class="fa-solid fa-circle-info"></i> Datos logísticos</h2>
+        </div>
+        <div class="detail-panel-row"><span class="label">Naviera</span><span class="value">{{ contenedor.naviera.nombre|default:"S/N" }}</span></div>
+        <div class="detail-panel-row"><span class="label">BL</span><span class="value">{{ contenedor.bl|default:"—" }}</span></div>
+        <div class="detail-panel-row"><span class="label">SWB</span><span class="value">{{ contenedor.swb|default:"—" }}</span></div>
+        <div class="detail-panel-row"><span class="label">Precinto</span><span class="value">{{ contenedor.precinto|default:"—" }}</span></div>
+        <div class="detail-panel-row">
+            <span class="label">Manifiesto</span>
+            <span class="value">
+                {% if contenedor.numero_manifiesto %}{{ contenedor.numero_manifiesto }}{% else %}<span class="pending-value">Pendiente</span>{% endif %}
+            </span>
+        </div>
+        <div class="detail-panel-row"><span class="label">ETA</span><span class="value">{{ contenedor.eta_actual|date:"d M Y"|default:"—" }}</span></div>
+        <div class="detail-panel-row">
+            <span class="label">Último tracking</span>
+            <span class="value">
+                {% if contenedor.tracking_actualizado %}
+                    {{ contenedor.tracking_actualizado|date:"d M Y H:i" }}
+                {% else %}
+                    <span class="pending-value">Nunca</span>
+                {% endif %}
+            </span>
+        </div>
+        <div class="detail-panel-row"><span class="label">Zarpe</span><span class="value">{{ contenedor.fecha_zarpe|date:"d M Y"|default:"—" }}</span></div>
+        <div class="detail-panel-row"><span class="label">Cliente</span><span class="value">{{ contenedor.cliente_final.nombre|default:"—" }}</span></div>
+
+        <div class="section-header detail-cost-heading">
+            <h2><i class="fa-solid fa-calculator"></i> Costos</h2>
+        </div>
+        <div class="detail-panel-row"><span class="label">Flete</span><span class="value amount">${{ contenedor.flete_usd|floatformat:2|intcomma }}</span></div>
+        <div class="detail-panel-row"><span class="label">Seguro</span><span class="value amount">${{ contenedor.seguro_usd|floatformat:2|intcomma }}</span></div>
+        <div class="detail-panel-row"><span class="label">Gastos extra</span><span class="value amount">${{ contenedor.gastos_extra_usd|floatformat:2|intcomma }}</span></div>
+        <div class="detail-panel-row">
+            <span class="label total-label">Costo total</span>
+            <span class="value amount total-amount">${{ contenedor.calcular_costo_total|floatformat:2|intcomma }}</span>
+        </div>
+    </aside>
+</div>
+
+<style>
+.container-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.container-heading > i { color: var(--accent-primary); }
+.container-meta { margin-top: 6px; }
+.container-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.container-actions form { display: flex; align-items: center; gap: 6px; }
+.container-actions .btn-tracking { color: var(--accent-primary); border-color: var(--accent-primary); }
+.stop-reason-field { width: 190px; margin: 0; }
+.stop-reason { padding: 7px 10px; font-size: 12px; }
+.stop-button { color: var(--danger); }
+.detail-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); align-items: start; gap: 20px; }
+.detail-main-column { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.detail-panel { width: 100%; }
+.detail-panel-heading,
+.detail-cost-heading { margin: 0 0 12px; padding: 0; border: 0; }
+.detail-cost-heading { margin: 20px 0 12px; padding-top: 16px; border-top: 1px solid var(--border-subtle); }
+.reference-value { color: var(--text-tertiary); font-size: 11px; }
+.resolved-label { color: var(--success); }
+.pending-value { color: var(--warning); }
+.total-label { font-weight: 700; }
+.detail-panel-row .value.total-amount { color: var(--accent-primary); }
+.detail-incidents { margin-top: 20px; }
+@media (max-width: 1000px) {
+    .detail-grid { grid-template-columns: 1fr; }
+    .detail-panel { position: static; }
+}
+@media (max-width: 700px) {
+    .container-actions { width: 100%; }
+    .container-actions form { flex: 1; }
+    .stop-reason-field { min-width: 0; width: auto; flex: 1; }
+    .stop-reason { min-width: 0; }
+}
+</style>
+
+{% if tracking_result %}
+<style>
+.tracking-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.72);
+    backdrop-filter: blur(7px);
+    animation: tracking-fade-in 180ms ease-out;
+}
+.tracking-modal-overlay[hidden] { display: none !important; }
+.tracking-modal-box {
+    width: min(100%, 620px);
+    max-height: 90vh;
+    overflow-y: auto;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    animation: tracking-slide-up 220ms ease-out;
+}
+.tracking-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 22px;
+    background: var(--bg-surface-3);
+    border-bottom: 1px solid var(--border-subtle);
+}
+.tracking-modal-header h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font: 700 18px 'Space Grotesk', sans-serif;
+}
+.tracking-modal-header h2 i { color: var(--accent-primary); }
+.tracking-modal-body { padding: 22px; }
+.tracking-result-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--border-default);
+    border-radius: 10px;
+    background: var(--bg-surface-1);
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.55;
+}
+.tracking-result-note i { margin-top: 2px; color: var(--accent-primary); }
+.tracking-result-note.success i { color: var(--success); }
+.tracking-result-note strong { color: var(--text-primary); }
+.tracking-result-note p { margin: 4px 0 0; }
+.tracking-diff {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.tracking-diff-row {
+    display: grid;
+    grid-template-columns: minmax(72px, 0.7fr) minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    background: var(--bg-surface-1);
+    border: 1px solid var(--border-default);
+    border-left: 3px solid var(--success);
+    border-radius: 10px;
+}
+.tracking-diff-label { color: var(--text-secondary); font-size: 12px; font-weight: 700; }
+.tracking-diff-old,
+.tracking-diff-new {
+    overflow-wrap: anywhere;
+    font: 700 12px 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+}
+.tracking-diff-old { color: var(--text-tertiary); text-decoration: line-through; }
+.tracking-diff-new { color: var(--success); }
+.tracking-diff-arrow { color: var(--accent-primary); }
+.tracking-raw-details { margin-top: 20px; }
+.tracking-raw-details summary {
+    cursor: pointer;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 700;
+}
+.tracking-raw-json {
+    max-height: 240px;
+    overflow: auto;
+    margin: 10px 0 0;
+    padding: 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    background: #0d1117;
+    color: #a5d6ff;
+    font: 11px/1.5 'JetBrains Mono', monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.tracking-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 20px;
+}
+@keyframes tracking-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tracking-slide-up {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 540px) {
+    .tracking-modal-overlay { padding: 10px; }
+    .tracking-modal-header,
+    .tracking-modal-body { padding: 16px; }
+    .tracking-diff-row {
+        grid-template-columns: 1fr auto 1fr;
+    }
+    .tracking-diff-label { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .tracking-modal-overlay,
+    .tracking-modal-box { animation: none; }
+}
+</style>
+
+<div
+    class="tracking-modal-overlay"
+    id="tracking-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="tracking-modal-title"
+>
+    <div class="tracking-modal-box">
+        <div class="tracking-modal-header">
+            <h2 id="tracking-modal-title">
+                <i class="fa-solid fa-satellite-dish" aria-hidden="true"></i>
+                Resultado de sincronización
+            </h2>
+            <button
+                type="button"
+                class="icon-btn"
+                data-close-tracking-modal
+                aria-label="Cerrar resultado"
+            >
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </div>
+        <div class="tracking-modal-body">
+            {% if tracking_result.recien_creado %}
+            <div class="tracking-result-note">
+                <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                <div>
+                    <strong>Seguimiento registrado en Terminal49.</strong>
+                    <p>La solicitud fue aceptada y el proveedor puede tardar en publicar los datos. Vuelve a sincronizar más tarde o espera la actualización por webhook.</p>
+                </div>
+            </div>
+            {% elif tracking_result.ya_existia %}
+            <div class="tracking-result-note">
+                <i class="fa-solid fa-clock" aria-hidden="true"></i>
+                <div>
+                    <strong>El seguimiento ya estaba registrado.</strong>
+                    <p>Terminal49 aún puede estar procesando la información de la naviera.</p>
+                </div>
+            </div>
+            {% elif tracking_result.cambios %}
+            <div class="tracking-diff" aria-label="Cambios detectados">
+                {% if tracking_result.eta_anterior != tracking_result.eta_nueva %}
+                <div class="tracking-diff-row">
+                    <span class="tracking-diff-label">ETA</span>
+                    <span class="tracking-diff-old">{{ tracking_result.eta_anterior|default:"—" }}</span>
+                    <i class="fa-solid fa-arrow-right tracking-diff-arrow" aria-hidden="true"></i>
+                    <span class="tracking-diff-new">{{ tracking_result.eta_nueva|default:"—" }}</span>
+                </div>
+                {% endif %}
+                {% if tracking_result.estado_anterior != tracking_result.estado_nuevo %}
+                <div class="tracking-diff-row">
+                    <span class="tracking-diff-label">Estado</span>
+                    <span class="tracking-diff-old">{{ tracking_result.estado_anterior_label }}</span>
+                    <i class="fa-solid fa-arrow-right tracking-diff-arrow" aria-hidden="true"></i>
+                    <span class="tracking-diff-new">{{ tracking_result.estado_nuevo_label }}</span>
+                </div>
+                {% endif %}
+            </div>
+            {% else %}
+            <div class="tracking-result-note success">
+                <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                <div>
+                    <strong>Consulta completada; no se detectaron cambios.</strong>
+                    <p>La ETA y el estado coinciden con la información que ya estaba guardada.</p>
+                </div>
+            </div>
+            {% endif %}
+
+            <details class="tracking-raw-details">
+                <summary><i class="fa-solid fa-code" aria-hidden="true"></i> Ver respuesta de tracking (JSON)</summary>
+                <pre class="tracking-raw-json" id="tracking-raw-output"></pre>
+            </details>
+
+            <div class="tracking-modal-footer">
+                <button type="button" class="btn-primary-custom" data-close-tracking-modal>
+                    <i class="fa-solid fa-check" aria-hidden="true"></i> Entendido
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{{ tracking_result.raw_response|json_script:"tracking-raw-data" }}
+<script>
+(function () {
+    const modal = document.getElementById('tracking-modal');
+    const rawData = document.getElementById('tracking-raw-data');
+    const rawOutput = document.getElementById('tracking-raw-output');
+    if (!modal) return;
+
+    if (rawData && rawOutput) {
+        try {
+            rawOutput.textContent = JSON.stringify(JSON.parse(rawData.textContent), null, 2);
+        } catch (error) {
+            rawOutput.textContent = 'No se pudo interpretar la respuesta JSON.';
+        }
+    }
+
+    const closeModal = function () {
+        modal.hidden = true;
+        const syncButton = document.getElementById('sync-tracking-button');
+        if (syncButton) syncButton.focus();
+    };
+    modal.querySelectorAll('[data-close-tracking-modal]').forEach(function (button) {
+        button.addEventListener('click', closeModal);
+    });
+    modal.addEventListener('click', function (event) {
+        if (event.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && !modal.hidden) closeModal();
+    });
+    const closeButton = modal.querySelector('[data-close-tracking-modal]');
+    if (closeButton) closeButton.focus();
+})();
+</script>
+{% endif %}
+{% endblock %}

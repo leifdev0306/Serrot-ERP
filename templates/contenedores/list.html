@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}Contenedores · SERROT{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1><i class="fa-solid fa-box"></i> Contenedores</h1>
+    <a href="{% url 'contenedor_nuevo' %}" class="btn-amber"><i class="fa-solid fa-plus"></i> Nuevo</a>
+</div>
+
+<div class="filter-bar">
+    <a href="?" class="filter-chip {% if not estado_actual %}active{% endif %}">Todos</a>
+    <a href="?estado=TRANSITO" class="filter-chip {% if estado_actual == 'TRANSITO' %}active{% endif %}">En tránsito</a>
+    <a href="?estado=ARRIBADO" class="filter-chip {% if estado_actual == 'ARRIBADO' %}active{% endif %}">Arribados</a>
+    <a href="?estado=MANIFESTADO" class="filter-chip {% if estado_actual == 'MANIFESTADO' %}active{% endif %}">Manifestados</a>
+    <a href="?estado=NACIONALIZADO" class="filter-chip {% if estado_actual == 'NACIONALIZADO' %}active{% endif %}">Nacionalizados</a>
+    <a href="?estado=CERRADO" class="filter-chip {% if estado_actual == 'CERRADO' %}active{% endif %}">Cerrados</a>
+    <a href="?estado=DETENIDO" class="filter-chip danger {% if estado_actual == 'DETENIDO' %}active{% endif %}">Detenidos</a>
+</div>
+
+<table class="table-contrast">
+    <thead>
+        <tr>
+            <th>Nº</th>
+            <th>Orden</th>
+            <th>Proveedor</th>
+            <th>ETA</th>
+            <th>Estado</th>
+            <th>Factura</th>
+            <th>Pagado</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for c in page_obj %}
+        <tr>
+            <td><strong>{{ c.numero_contenedor }}</strong></td>
+            <td>{{ c.orden.numero }}</td>
+            <td>{{ c.proveedor.nombre }}</td>
+            <td>{{ c.eta_actual|date:"d M"|default:"—" }}</td>
+            <td><span class="badge-{{ c.estado|lower }}">{{ c.get_estado_display }}</span></td>
+            <td>${{ c.valor_factura_usd|floatformat:2 }}</td>
+            <td>
+                {% if c.pago_completo %}
+                    <span class="badge-success"><i class="fa-solid fa-check"></i> OK</span>
+                {% else %}
+                    <span class="badge-warning">${{ c.saldo_pendiente|floatformat:2 }}</span>
+                {% endif %}
+            </td>
+            <td><a href="{% url 'contenedor_detalle' c.id %}" class="btn-mini">Ver</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8"><div class="empty-state">No hay contenedores.</div></td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% include '_partials/pagination.html' with page=page_obj extra_qs=extra_qs %}
+{% endblock %}

@@ -1,0 +1,428 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Nuevo pago · SERROT{% endblock %}
+
+{% block extra_css %}
+<style>
+.pay-header { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; margin-bottom:24px; padding-bottom:20px; border-bottom:1px solid var(--border-subtle); }
+.pay-header h1 { display:flex; align-items:center; gap:12px; margin:0 0 6px; font:700 26px 'Space Grotesk',sans-serif; letter-spacing:-.02em; }
+.pay-header h1 i { background:var(--accent-gradient); -webkit-background-clip:text; -webkit-text-fill-color:transparent; filter:drop-shadow(0 0 12px var(--accent-glow)); }
+.pay-header p { max-width:520px; margin:0; color:var(--text-secondary); font-size:13px; }
+.pay-header-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.pay-wizard { display:grid; grid-template-columns:minmax(0,1fr) 420px; gap:24px; align-items:start; }
+.pay-main { min-width:0; }
+.pay-side { position:sticky; top:96px; display:flex; flex-direction:column; gap:16px; }
+.pay-card { position:relative; overflow:hidden; padding:20px; border:1px solid var(--glass-border); border-radius:16px; background:var(--glass-bg); box-shadow:var(--shadow-md); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur); }
+.pay-card::before { position:absolute; top:0; right:0; left:0; height:3px; background:var(--accent-gradient); content:''; opacity:.65; }
+.pay-card-title { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; color:var(--text-secondary); font-size:10px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase; }
+.pay-card-title > span { display:inline-flex; align-items:center; gap:8px; }
+.pay-card-title i { color:var(--accent-primary); font-size:12px; }
+.pay-mode-section { margin-bottom:20px; }
+.mode-tabs-row { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+.mode-tab { position:relative; display:flex; flex:1; min-width:110px; flex-direction:column; align-items:center; gap:4px; overflow:hidden; padding:12px 8px; border:1.5px solid var(--border-default); border-radius:12px; background:var(--bg-surface-2); color:var(--text-secondary); font-family:'Manrope',sans-serif; cursor:pointer; transition:transform 220ms,background 220ms,border-color 220ms,color 220ms,box-shadow 220ms; }
+.mode-tab i { font-size:16px; transition:transform 200ms; }
+.mode-tab span { font-size:11px; font-weight:800; letter-spacing:.2px; }
+.mode-tab small { color:var(--text-tertiary); font-size:9px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; }
+.mode-tab:hover { transform:translateY(-2px); border-color:var(--border-strong); color:var(--text-primary); }
+.mode-tab:hover i { transform:scale(1.15); }
+.mode-tab.active { transform:translateY(-2px); border-color:transparent; background:var(--accent-gradient); color:#fff; box-shadow:0 8px 24px var(--accent-glow),inset 0 1px 0 rgba(255,255,255,.2); }
+.mode-tab.active small { color:rgba(255,255,255,.78); }
+.mode-tab.active::after { position:absolute; bottom:0; left:50%; width:40%; height:3px; transform:translateX(-50%); border-radius:3px 3px 0 0; background:rgba(255,255,255,.45); content:''; }
+.mode-info-banner { display:flex; align-items:flex-start; gap:10px; padding:12px 14px; border:1px solid rgba(59,130,246,.2); border-radius:10px; background:linear-gradient(135deg,rgba(59,130,246,.08),rgba(139,92,246,.04)); color:var(--text-secondary); font-size:12px; animation:pay-fade-in 250ms ease; }
+.mode-info-banner > i { flex-shrink:0; margin-top:2px; color:var(--accent-primary); }
+.mode-info-banner strong { color:var(--text-primary); }
+.pay-search { position:relative; margin-bottom:14px; }
+.pay-search > i { position:absolute; z-index:2; top:50%; left:16px; transform:translateY(-50%); color:var(--text-tertiary); font-size:13px; pointer-events:none; transition:color 200ms,transform 200ms; }
+.pay-search:focus-within > i { transform:translateY(-50%) scale(1.1); color:var(--accent-primary); }
+.pay-search input { width:100%; padding:14px 100px 14px 44px; border:2px solid transparent; border-radius:12px; outline:0; background:linear-gradient(var(--bg-surface-2),var(--bg-surface-2)) padding-box,linear-gradient(135deg,var(--border-default),var(--border-strong)) border-box; color:var(--text-primary); font:13px 'Manrope',sans-serif; transition:box-shadow 220ms,background 220ms; }
+.pay-search input:focus { background:linear-gradient(var(--bg-surface-2),var(--bg-surface-2)) padding-box,linear-gradient(135deg,var(--accent-primary),var(--accent-secondary)) border-box; box-shadow:0 0 0 4px var(--accent-glow); }
+.search-kbd-hint { position:absolute; top:50%; right:44px; display:flex; gap:3px; transform:translateY(-50%); opacity:.5; pointer-events:none; }
+.search-kbd-hint kbd,.inline-kbd { display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 5px; border:1px solid var(--border-default); border-bottom-width:2px; border-radius:4px; background:var(--bg-surface-3); color:var(--text-secondary); font:700 9px 'JetBrains Mono',monospace; }
+.search-clear { position:absolute; z-index:2; top:50%; right:12px; display:grid; width:24px; height:24px; transform:translateY(-50%); place-items:center; border:1px solid var(--border-default); border-radius:50%; background:var(--bg-surface-3); color:var(--text-secondary); font-size:11px; cursor:pointer; transition:transform 150ms,color 150ms,border-color 150ms,background 150ms; }
+.search-clear:hover { transform:translateY(-50%) rotate(90deg); border-color:var(--danger); background:var(--danger-bg); color:var(--danger); }
+.catalog-counter { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; padding:8px 12px; border-radius:8px; background:var(--bg-surface-2); color:var(--text-secondary); font-size:11px; }
+.catalog-counter strong { color:var(--accent-primary); font:800 12px 'JetBrains Mono',monospace; }
+.cat-counter-hint { display:flex; align-items:center; gap:5px; color:var(--text-tertiary); font-size:10px; white-space:nowrap; }
+.catalog-list { display:flex; flex-direction:column; gap:10px; max-height:680px; overflow-y:auto; margin-right:-4px; padding:0 4px 2px 0; }
+.catalog-list::-webkit-scrollbar,.selections-list::-webkit-scrollbar { width:6px; }
+.catalog-list::-webkit-scrollbar-thumb,.selections-list::-webkit-scrollbar-thumb { border-radius:4px; background:var(--border-strong); }
+.cat-item { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; padding:14px 16px; border:1px solid var(--border-subtle); border-left:3px solid transparent; border-radius:12px; background:var(--bg-surface-1); transition:transform 220ms,border-color 220ms,box-shadow 220ms,background 220ms; }
+.cat-item[data-estado="TRANSITO"] { border-left-color:var(--warning); }
+.cat-item[data-estado="ARRIBADO"] { border-left-color:var(--accent-primary); }
+.cat-item[data-estado="MANIFESTADO"] { border-left-color:var(--credit); }
+.cat-item[data-estado="NACIONALIZADO"] { border-left-color:var(--success); }
+.cat-item[data-estado="DETENIDO"] { border-left-color:var(--danger); }
+.cat-item:hover { transform:translateX(3px); border-color:var(--border-strong); box-shadow:0 4px 12px rgba(0,0,0,.1),0 0 0 1px rgba(59,130,246,.08); }
+.cat-item.selected { border-color:var(--accent-primary); background:linear-gradient(135deg,rgba(59,130,246,.10),rgba(139,92,246,.05)); box-shadow:0 0 0 1px var(--accent-primary),0 4px 16px rgba(59,130,246,.15); }
+[data-theme="light"] .cat-item { border-color:rgba(0,0,0,.06); background:#fff; }
+[data-theme="light"] .cat-item.selected { border-color:var(--accent-primary); background:linear-gradient(135deg,rgba(6,182,212,.08),rgba(59,130,246,.04)); }
+.cat-main { min-width:0; }
+.cat-title-row { display:flex; align-items:center; gap:8px; margin-bottom:3px; }
+.cat-title-row > strong { color:var(--text-primary); font:800 13px 'JetBrains Mono',monospace; }
+.cat-badges-row { display:flex; flex-wrap:wrap; gap:4px; }
+.cat-meta { overflow:hidden; margin:0 0 8px; color:var(--text-tertiary); font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+.cat-meta strong { color:var(--text-secondary); font-weight:700; }
+.cat-pendientes { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.cat-pend-pill { display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border:1px solid; border-radius:6px; font-size:10px; font-weight:700; letter-spacing:.2px; }
+.cat-pend-pill.dep { border-color:rgba(59,130,246,.25); background:rgba(59,130,246,.1); color:var(--accent-primary); }
+.cat-pend-pill.sal { border-color:rgba(168,85,247,.25); background:var(--credit-bg); color:var(--credit); }
+.cat-pend-pill.total { border-color:rgba(16,185,129,.25); background:var(--success-bg); color:var(--success); }
+.cat-pend-pill.warning { border-color:rgba(245,158,11,.3); background:var(--warning-bg); color:var(--warning); }
+.cat-pend-pill strong { margin-left:2px; color:currentColor; font:800 11px 'JetBrains Mono',monospace; }
+.cat-action { display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+.cat-add { display:flex; align-items:center; gap:6px; }
+.cat-amount-wrap { display:flex; align-items:center; overflow:hidden; border:1px solid var(--border-default); border-radius:8px; background:var(--bg-surface-2); transition:border-color 200ms,box-shadow 200ms; }
+.cat-amount-wrap::before { padding:0 4px 0 10px; color:var(--accent-primary); content:'$'; font:700 12px 'JetBrains Mono',monospace; }
+.cat-amount { width:86px; padding:8px 10px 8px 0; border:0; outline:0; background:transparent; color:var(--text-primary); font:800 12px 'JetBrains Mono',monospace; text-align:right; font-variant-numeric:tabular-nums; }
+.cat-amount-wrap:focus-within { border-color:var(--accent-primary); background:var(--bg-surface-1); box-shadow:0 0 0 3px var(--accent-glow); }
+.cat-add-btn { display:grid; width:36px; height:36px; flex-shrink:0; place-items:center; border:0; border-radius:8px; background:var(--accent-gradient); color:#fff; font-size:13px; cursor:pointer; box-shadow:0 2px 8px rgba(59,130,246,.3); transition:transform 200ms,box-shadow 200ms; }
+.cat-add-btn:hover { transform:scale(1.08) rotate(90deg); box-shadow:0 4px 16px rgba(59,130,246,.5); }
+.cat-add-btn:active { transform:scale(.95) rotate(90deg); }
+.cat-selected-info { display:flex; align-items:center; gap:8px; }
+.cat-selected-amt { padding:6px 12px; border:1px solid rgba(16,185,129,.3); border-radius:8px; background:var(--success-bg); color:var(--success); font:800 12px 'JetBrains Mono',monospace; animation:pay-pop-in 250ms ease; }
+.cat-remove-btn { display:grid; width:32px; height:32px; place-items:center; border:1px solid rgba(239,68,68,.3); border-radius:8px; background:var(--danger-bg); color:var(--danger); cursor:pointer; transition:transform 150ms,background 150ms,color 150ms; }
+.cat-remove-btn:hover { transform:rotate(90deg); background:var(--danger); color:#fff; }
+.catalog-loading { opacity:.55; pointer-events:none; transition:opacity 150ms; }
+.data-empty.catalog-empty { padding:52px 20px; text-align:center; }
+.catalog-empty > i { color:var(--accent-primary); font-size:26px; opacity:.65; }
+.catalog-empty p { color:var(--text-tertiary); font-size:12px; }
+.cat-pagination { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px; margin-top:20px; padding-top:16px; border-top:1px solid var(--border-subtle); }
+.cat-page-btn { display:inline-grid; min-width:34px; height:34px; padding:0 10px; place-items:center; border:1px solid var(--border-default); border-radius:8px; background:var(--bg-surface-2); color:var(--text-secondary); font:700 12px 'Manrope',sans-serif; cursor:pointer; transition:transform 180ms,border-color 180ms,color 180ms,background 180ms; }
+.cat-page-btn:hover:not(:disabled):not(.active) { transform:translateY(-1px); border-color:var(--border-strong); background:var(--bg-surface-3); color:var(--text-primary); }
+.cat-page-btn.active { border-color:transparent; background:var(--accent-gradient); color:#fff; box-shadow:0 4px 12px var(--accent-glow); cursor:default; }
+.cat-page-btn:disabled { opacity:.3; cursor:not-allowed; }
+.cat-page-info { margin-left:8px; color:var(--text-tertiary); font:11px 'JetBrains Mono',monospace; }
+.budget-box { position:relative; margin-bottom:10px; }
+.budget-box::before { position:absolute; z-index:2; top:50%; left:16px; transform:translateY(-50%); color:var(--accent-primary); content:'$'; font:700 22px 'JetBrains Mono',monospace; pointer-events:none; transition:color 200ms,text-shadow 200ms; }
+.budget-box:focus-within::before { color:var(--accent-secondary); text-shadow:0 0 12px var(--accent-glow); }
+.budget-box input { width:100%; padding:18px 16px 18px 40px; border:2px solid transparent; border-radius:12px; outline:0; background:linear-gradient(var(--bg-surface-2),var(--bg-surface-2)) padding-box,linear-gradient(135deg,var(--border-default),var(--border-strong)) border-box; color:var(--text-primary); font:800 26px 'JetBrains Mono',monospace; letter-spacing:-.02em; font-variant-numeric:tabular-nums; transition:transform 220ms,box-shadow 220ms,background 220ms; }
+.budget-box input:focus { transform:translateY(-1px); background:linear-gradient(var(--bg-surface-2),var(--bg-surface-2)) padding-box,linear-gradient(135deg,var(--accent-primary),var(--accent-secondary)) border-box; box-shadow:0 0 0 4px var(--accent-glow),0 8px 24px rgba(59,130,246,.15); }
+.budget-box input::-webkit-outer-spin-button,.budget-box input::-webkit-inner-spin-button { margin:0; -webkit-appearance:none; }
+.budget-progress { position:relative; height:8px; overflow:hidden; margin-top:8px; border-radius:4px; background:var(--bg-surface-2); box-shadow:inset 0 1px 2px rgba(0,0,0,.2); }
+.budget-progress-fill { position:relative; width:0; height:100%; border-radius:4px; background:linear-gradient(90deg,var(--success),var(--accent-primary)); transition:width 400ms cubic-bezier(.34,1.56,.64,1),background 300ms; }
+.budget-progress-fill.over { background:linear-gradient(90deg,var(--warning),var(--danger)); }
+.budget-progress-fill.full { background:linear-gradient(90deg,var(--success),var(--success)); box-shadow:0 0 12px rgba(16,185,129,.4); }
+.budget-progress-fill::after { position:absolute; inset:0; background:linear-gradient(90deg,transparent,rgba(255,255,255,.3),transparent); content:''; animation:pay-progress-shine 2s infinite; }
+.budget-meta { display:flex; justify-content:space-between; margin-top:6px; color:var(--text-tertiary); font-size:11px; }
+.budget-meta strong { color:var(--text-secondary); font:700 11px 'JetBrains Mono',monospace; }
+.quick-budget-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+.quick-budget-btn { min-width:60px; flex:1; padding:8px 10px; border:1px solid var(--border-default); border-radius:8px; background:var(--bg-surface-2); color:var(--text-secondary); font:700 11px 'JetBrains Mono',monospace; cursor:pointer; transition:transform 180ms,border-color 180ms,color 180ms,background 180ms; }
+.quick-budget-btn:hover { transform:translateY(-1px); border-color:var(--accent-primary); background:var(--accent-glow); color:var(--accent-primary); }
+.quick-budget-btn:active { transform:scale(.97); }
+.quick-budget-btn.clear { border-color:transparent; color:var(--text-tertiary); }
+.quick-budget-btn.clear:hover { border-color:var(--danger); background:var(--danger-bg); color:var(--danger); }
+.totals-grid { display:flex; flex-direction:column; gap:8px; }
+.total-row { display:flex; justify-content:space-between; align-items:center; padding:12px 14px; border:1px solid var(--border-subtle); border-radius:10px; background:var(--bg-surface-2); transition:border-color 200ms,background 200ms; }
+.total-row.highlight { border-color:rgba(59,130,246,.3); background:linear-gradient(135deg,rgba(59,130,246,.1),rgba(139,92,246,.05)); }
+.total-row span { color:var(--text-secondary); font-size:11px; font-weight:700; letter-spacing:.8px; text-transform:uppercase; }
+.total-row strong { color:var(--text-primary); font:800 18px 'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; }
+.total-row.remaining strong.pos { color:var(--success); }
+.total-row.remaining strong.neg { color:var(--danger); }
+.total-row.remaining strong.zero { color:var(--text-secondary); }
+.selections-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+.selections-header .pay-card-title { margin:0; }
+.selections-count-pill { display:inline-flex; min-width:24px; height:22px; align-items:center; justify-content:center; margin-left:6px; padding:0 8px; border-radius:11px; background:var(--accent-gradient); color:#fff; font:800 10px 'JetBrains Mono',monospace; }
+.selections-clear { padding:4px 10px; border:1px solid var(--border-default); border-radius:6px; background:transparent; color:var(--text-secondary); font-size:10px; font-weight:700; cursor:pointer; transition:color 150ms,border-color 150ms,background 150ms; }
+.selections-clear:hover { border-color:var(--danger); background:var(--danger-bg); color:var(--danger); }
+.selections-list { display:flex; max-height:300px; flex-direction:column; gap:8px; overflow-y:auto; margin-right:-2px; padding-right:2px; }
+.sel-item { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--border-subtle); border-radius:10px; background:var(--bg-surface-2); animation:pay-sel-in 250ms ease; transition:border-color 180ms,background 180ms; }
+.sel-item:hover { border-color:var(--border-strong); background:var(--bg-surface-3); }
+.sel-item.invalid { border-color:var(--danger); background:var(--danger-bg); }
+.sel-item-dot { width:8px; height:8px; flex-shrink:0; border-radius:50%; background:var(--accent-primary); box-shadow:0 0 8px var(--accent-glow); }
+.sel-item-info { min-width:0; flex:1; }
+.sel-item-info strong { display:block; overflow:hidden; color:var(--text-primary); font:800 12px 'JetBrains Mono',monospace; text-overflow:ellipsis; white-space:nowrap; }
+.sel-item-info span { display:block; margin-top:1px; color:var(--text-tertiary); font-size:10px; }
+.sel-item-amount { display:flex; align-items:center; overflow:hidden; border:1px solid var(--border-default); border-radius:8px; background:var(--bg-surface-1); transition:border-color 180ms,box-shadow 180ms; }
+.sel-item-amount::before { padding:0 6px 0 8px; color:var(--accent-primary); content:'$'; font:700 11px 'JetBrains Mono',monospace; }
+.sel-item-amount input { width:72px; padding:6px 8px 6px 0; border:0; outline:0; background:transparent; color:var(--text-primary); font:800 12px 'JetBrains Mono',monospace; text-align:right; }
+.sel-item-amount:focus-within { border-color:var(--accent-primary); box-shadow:0 0 0 2px var(--accent-glow); }
+.sel-item-remove { display:grid; width:26px; height:26px; flex-shrink:0; place-items:center; border:1px solid var(--border-default); border-radius:6px; background:transparent; color:var(--text-tertiary); font-size:10px; cursor:pointer; transition:transform 150ms,color 150ms,border-color 150ms,background 150ms; }
+.sel-item-remove:hover { transform:rotate(90deg); border-color:var(--danger); background:var(--danger-bg); color:var(--danger); }
+.selections-empty,.selection-empty { padding:22px 12px; border:1px dashed var(--border-default); border-radius:10px; color:var(--text-tertiary); text-align:center; }
+.selections-empty i,.selection-empty i { display:block; margin-bottom:8px; color:var(--accent-primary); font-size:24px; opacity:.55; }
+.selections-empty p,.selection-empty p { margin:0; font-size:11px; line-height:1.5; }
+.btn-confirm { width:100%; justify-content:center; margin-top:16px; padding:16px; border-radius:12px; font-size:14px; font-weight:800; transition:transform 250ms,box-shadow 250ms,background 250ms; }
+.btn-confirm-ready { animation:pay-confirm-pulse 2s ease-in-out infinite; }
+.btn-confirm:disabled { transform:none!important; border:1px solid var(--border-default); background:var(--bg-surface-2)!important; color:var(--text-tertiary)!important; box-shadow:none!important; cursor:not-allowed; }
+.confirm-modal { position:fixed; z-index:10000; inset:0; display:none; align-items:center; justify-content:center; padding:20px; background:rgba(0,0,0,.7); backdrop-filter:blur(8px); }
+.confirm-modal.open { display:flex; }
+.confirm-box { width:100%; max-width:620px; max-height:92vh; overflow-y:auto; border:1px solid var(--border-default); border-radius:20px; background:var(--bg-surface-2); box-shadow:0 24px 64px rgba(0,0,0,.5); animation:pay-modal-in 280ms ease; }
+.confirm-header { position:relative; display:flex; justify-content:space-between; align-items:center; padding:22px 26px; border-bottom:1px solid var(--border-subtle); }
+.confirm-header::before { position:absolute; top:0; right:0; left:0; height:3px; border-radius:20px 20px 0 0; background:var(--accent-gradient); content:''; }
+.confirm-header h2 { display:flex; align-items:center; gap:10px; margin:0; color:var(--text-primary); font:700 18px 'Space Grotesk',sans-serif; }
+.confirm-body { padding:26px; }
+.confirm-summary { margin-bottom:22px; padding:18px; border:1px solid rgba(59,130,246,.15); border-radius:12px; background:linear-gradient(135deg,rgba(59,130,246,.06),rgba(139,92,246,.03)); }
+.confirm-summary-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:6px 0; color:var(--text-secondary); font-size:12px; }
+.confirm-summary-row strong { color:var(--text-primary); font:700 12px 'JetBrains Mono',monospace; }
+.confirm-summary-row.total { margin-top:10px; padding-top:14px; border-top:1px solid rgba(59,130,246,.2); }
+.confirm-summary-row.total span { color:var(--text-primary); font-size:11px; font-weight:800; letter-spacing:.5px; text-transform:uppercase; }
+.confirm-summary-row.total strong { background:var(--accent-gradient); -webkit-background-clip:text; -webkit-text-fill-color:transparent; font-size:22px; font-weight:900; }
+.confirm-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:20px; }
+@keyframes pay-fade-in { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:translateY(0); } }
+@keyframes pay-pop-in { from { opacity:0; transform:scale(.8); } to { opacity:1; transform:scale(1); } }
+@keyframes pay-sel-in { from { opacity:0; transform:translateX(-8px); } to { opacity:1; transform:translateX(0); } }
+@keyframes pay-modal-in { from { opacity:0; transform:scale(.96) translateY(12px); } to { opacity:1; transform:scale(1) translateY(0); } }
+@keyframes pay-progress-shine { from { transform:translateX(-100%); } to { transform:translateX(100%); } }
+@keyframes pay-confirm-pulse { 0%,100% { box-shadow:0 4px 16px rgba(59,130,246,.35); } 50% { box-shadow:0 4px 24px rgba(59,130,246,.55),0 0 0 4px rgba(59,130,246,.1); } }
+@media (max-width:1180px) { .pay-wizard { grid-template-columns:1fr; } .pay-side { position:static; } }
+@media (max-width:640px) {
+    .pay-header h1 { font-size:22px; }
+    .mode-tab { min-width:80px; padding:10px 6px; }
+    .mode-tab small { display:none; }
+    .cat-item { grid-template-columns:1fr; }
+    .cat-action { flex-direction:row; justify-content:flex-end; }
+    .budget-box input { font-size:22px; }
+    .confirm-body { padding:18px; }
+}
+@media (prefers-reduced-motion:reduce) {
+    .pay-wizard *, .pay-wizard *::before, .pay-wizard *::after,
+    .confirm-modal *, .confirm-modal *::before, .confirm-modal *::after {
+        animation-duration:.01ms!important; animation-iteration-count:1!important; scroll-behavior:auto!important;
+        transition-duration:.01ms!important;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pay-header">
+    <div>
+        <h1><i class="fa-solid fa-money-bill-transfer"></i> Nuevo pago</h1>
+        <p>Selecciona contenedores, define cuánto pagar y confirma. Todo en una sola pantalla.</p>
+    </div>
+    <div class="pay-header-actions">
+        {% if tasa %}
+        <span class="pill-badge" title="Tasa del día">
+            <i class="fa-solid fa-euro-sign"></i> €1 = ${{ tasa.eur_usd }}
+        </span>
+        {% endif %}
+        <a href="{% url 'pagos_pendientes' %}" class="btn-mini">
+            <i class="fa-solid fa-arrow-left"></i> Volver
+        </a>
+    </div>
+</div>
+
+{{ initial_assignments|json_script:"initial-payment-assignments" }}
+
+<div class="pay-wizard">
+    <main class="dash-section pay-main">
+        <div class="pay-mode-section">
+            <div class="pay-card-title">
+                <span><i class="fa-solid fa-tag"></i> Modo de pago</span>
+            </div>
+            <div class="mode-tabs-row pay-modo-tabs" id="modo-tabs" aria-label="Modo de pago">
+                <button type="button" class="mode-tab modo-tab {% if modo == 'AUTO' %}active{% endif %}"
+                        data-modo="AUTO"
+                        data-desc="Automático: divide el monto entre depósito pendiente y saldo pendiente.">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i><span>Automático</span><small>Dep + saldo</small>
+                </button>
+                <button type="button" class="mode-tab modo-tab {% if modo == 'DEPOSITO' %}active{% endif %}"
+                        data-modo="DEPOSITO"
+                        data-desc="Depósito: paga únicamente contenedores con depósito pendiente.">
+                    <i class="fa-solid fa-hand-holding-dollar"></i><span>Depósito</span><small>Solo depósito</small>
+                </button>
+                <button type="button" class="mode-tab modo-tab {% if modo == 'SALDO' %}active{% endif %}"
+                        data-modo="SALDO"
+                        data-desc="Saldo: paga únicamente el saldo pendiente de los contenedores.">
+                    <i class="fa-solid fa-scale-balanced"></i><span>Saldo</span><small>Solo saldo</small>
+                </button>
+                <button type="button" class="mode-tab modo-tab {% if modo == 'TOTAL' %}active{% endif %}"
+                        data-modo="TOTAL"
+                        data-desc="Total: distribuye el monto entre depósito y saldo pendientes.">
+                    <i class="fa-solid fa-circle-check"></i><span>Total</span><small>Dep + saldo</small>
+                </button>
+                <button type="button" class="mode-tab modo-tab {% if modo == 'GASTO_EXTRA' %}active{% endif %}"
+                        data-modo="GASTO_EXTRA"
+                        data-desc="Gasto extra: registra gastos adicionales sin límite por saldo pendiente.">
+                    <i class="fa-solid fa-receipt"></i><span>Extra</span><small>Sin tope</small>
+                </button>
+            </div>
+            <div class="mode-info-banner" id="mode-info" aria-live="polite">
+                <i class="fa-solid fa-circle-info"></i>
+                <div id="mode-info-text"></div>
+            </div>
+        </div>
+
+        <div class="pay-search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="search-input"
+                   placeholder="Buscar por número, orden, proveedor, BL o SWB"
+                   value="{{ search }}" maxlength="100" autocomplete="off"
+                   aria-label="Buscar contenedores">
+            <div class="search-kbd-hint" aria-hidden="true"><kbd>/</kbd></div>
+            <button type="button" class="search-clear" id="search-clear"
+                    title="Limpiar búsqueda" aria-label="Limpiar búsqueda"
+                    style="display:none;">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div id="catalog-section" aria-live="polite">
+            {% include 'pagos/_catalogo_partial.html' %}
+        </div>
+    </main>
+
+    <aside class="pay-side">
+        <section class="pay-card">
+            <div class="pay-card-title">
+                <span><i class="fa-solid fa-wallet"></i> Presupuesto</span>
+                <span style="font-size:10px;font-weight:600;letter-spacing:0;text-transform:none;">
+                    <span class="inline-kbd">Enter</span> para asignar
+                </span>
+            </div>
+            <div class="budget-box">
+                <input type="number" id="budget-input" step="0.01" min="0.01"
+                       placeholder="0.00" value="{{ initial_budget }}"
+                       aria-label="Presupuesto total">
+            </div>
+            <div class="budget-progress" role="progressbar"
+                 aria-label="Presupuesto utilizado" aria-valuemin="0" aria-valuemax="100">
+                <div class="budget-progress-fill" id="budget-progress-fill"></div>
+            </div>
+            <div class="budget-meta">
+                <span>Usado: <strong id="budget-used">$0.00</strong></span>
+                <span><strong id="budget-percent">0%</strong></span>
+            </div>
+            <div class="quick-budget-row">
+                <button type="button" class="quick-budget-btn" data-budget="1000">1K</button>
+                <button type="button" class="quick-budget-btn" data-budget="5000">5K</button>
+                <button type="button" class="quick-budget-btn" data-budget="10000">10K</button>
+                <button type="button" class="quick-budget-btn" data-budget="25000">25K</button>
+                <button type="button" class="quick-budget-btn clear" data-budget="0" title="Limpiar presupuesto">
+                    <i class="fa-solid fa-eraser"></i>
+                </button>
+            </div>
+        </section>
+
+        <section class="pay-card">
+            <div class="pay-card-title"><span><i class="fa-solid fa-calculator"></i> Resumen</span></div>
+            <div class="totals-grid">
+                <div class="total-row highlight">
+                    <span>Asignado</span><strong id="total-assigned">$0.00</strong>
+                </div>
+                <div class="total-row remaining">
+                    <span>Restante</span><strong id="total-remaining" class="zero">$0.00</strong>
+                </div>
+            </div>
+        </section>
+
+        <section class="pay-card">
+            <div class="selections-header">
+                <div class="pay-card-title">
+                    <span><i class="fa-solid fa-list-check"></i> Seleccionados
+                        <span class="selections-count-pill" id="count-selected">0</span>
+                    </span>
+                </div>
+                <button type="button" class="selections-clear" id="btn-clear-all" style="display:none;">
+                    <i class="fa-solid fa-trash"></i> Limpiar
+                </button>
+            </div>
+            <div class="selections-list" id="selections-list">
+                <div class="selections-empty">
+                    <i class="fa-solid fa-hand-pointer"></i>
+                    <p>Selecciona contenedores del catálogo para asignarles un monto.</p>
+                </div>
+            </div>
+            <button type="button" id="btn-confirm" class="btn-primary-custom btn-confirm" disabled>
+                <i class="fa-solid fa-arrow-up"></i> Define un presupuesto
+            </button>
+        </section>
+    </aside>
+</div>
+
+<div class="confirm-modal" id="confirm-modal" aria-hidden="true">
+    <div class="confirm-box" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <div class="confirm-header">
+            <h2 id="confirm-title"><i class="fa-solid fa-lock" style="color:var(--accent-primary);"></i> Confirmar pago</h2>
+            <button type="button" class="icon-btn" onclick="closeConfirmModal()" aria-label="Cerrar">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <form method="post" enctype="multipart/form-data" id="confirm-form" class="confirm-body">
+            {% csrf_token %}
+            <input type="hidden" name="tipo_pago" id="hf-tipo-pago">
+            <input type="hidden" name="monto_presupuesto" id="hf-presupuesto">
+            <input type="hidden" name="asignaciones" id="hf-asignaciones">
+            <input type="hidden" name="q" id="hf-search">
+            <div class="confirm-summary">
+                <div class="confirm-summary-row"><span>Contenedores</span><strong id="summary-count">0</strong></div>
+                <div class="confirm-summary-row"><span>Modo</span><strong id="summary-modo">—</strong></div>
+                <div class="confirm-summary-row"><span>Método</span><strong id="summary-metodo">—</strong></div>
+                <div class="confirm-summary-row total"><span>Total a pagar</span><strong id="summary-total">$0.00</strong></div>
+            </div>
+            <div class="field-enhanced">
+                <label for="metodo-pago">Método de pago</label>
+                <select name="metodo_pago" id="metodo-pago" class="custom-input" onchange="onMetodoChange()">
+                    {% for value, label in form.fields.metodo_pago.choices %}
+                    <option value="{{ value }}" {% if form.metodo_pago.value == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field-enhanced" id="credito-selector" style="display:none;">
+                <label for="credito-id">Crédito <span class="required">*</span></label>
+                <select name="credito_id" id="credito-id" class="custom-input">
+                    <option value="">— Selecciona —</option>
+                    {% for credit in creditos %}
+                    <option value="{{ credit.id }}" {% if form.credito_id.value|stringformat:"s" == credit.id|stringformat:"s" %}selected{% endif %}>
+                        {{ credit.proveedor.nombre }} · Disponible ${{ credit.monto_disponible|floatformat:2 }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field-enhanced">
+                <label for="fecha-pago">Fecha de pago</label>
+                <div class="input-with-icon">
+                    <i class="fa-solid fa-calendar-day"></i>
+                    <input type="date" name="fecha_pago" id="fecha-pago" class="custom-input"
+                           value="{% if form.is_bound %}{{ form.fecha_pago.value|default:'' }}{% else %}{% now 'Y-m-d' %}{% endif %}">
+                </div>
+            </div>
+            <div class="field-enhanced">
+                <label for="numero-referencia">Nº referencia</label>
+                <div class="input-with-icon">
+                    <i class="fa-solid fa-hashtag"></i>
+                    <input type="text" name="numero_referencia" id="numero-referencia"
+                           class="custom-input" placeholder="Opcional"
+                           value="{{ form.numero_referencia.value|default:'' }}">
+                </div>
+            </div>
+            <div class="field-enhanced">
+                <label for="archivo-comprobante">Comprobante</label>
+                <div class="input-with-icon">
+                    <i class="fa-solid fa-paperclip"></i>
+                    <input type="file" name="archivo_comprobante" id="archivo-comprobante"
+                           class="custom-input" accept="image/*,application/pdf">
+                </div>
+            </div>
+            <div class="field-enhanced">
+                <label for="notas-pago">Notas</label>
+                <textarea name="notas" id="notas-pago" class="custom-input" rows="2"
+                          placeholder="Opcional">{{ form.notas.value|default:'' }}</textarea>
+            </div>
+            <div class="confirm-actions">
+                <button type="button" class="btn-mini" onclick="closeConfirmModal()">
+                    <i class="fa-solid fa-xmark"></i> Cancelar
+                </button>
+                <button type="submit" class="btn-primary-custom">
+                    <i class="fa-solid fa-check"></i> Registrar pago
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+window.SERROT_PAYMENT_CONFIG = {
+    catalogUrl: "{% url 'pago_catalogo_partial' %}",
+    draftKey: "{{ draft_key|escapejs }}",
+    restoreDraft: {{ restore_draft|yesno:"true,false" }},
+    mode: "{{ modo|escapejs }}",
+    search: "{{ search|escapejs }}",
+    initialContainerId: "{{ initial_container_id|default_if_none:''|escapejs }}",
+    initialBudget: "{{ initial_budget|escapejs }}"
+};
+</script>
+<script src="{% static 'js/wizard_pago.js' %}"></script>
+{% endblock %}

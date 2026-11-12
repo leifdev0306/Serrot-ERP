@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}Créditos · SERROT{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Créditos</h1>
+    <button type="button" class="btn-primary-custom" onclick="document.getElementById('credito-modal').showModal()">
+        <i class="fa-solid fa-plus"></i> Nuevo crédito
+    </button>
+</div>
+<div class="kpi-grid">
+    {% for c in page_obj %}
+    <a class="kpi-card" href="{% url 'credito_detalle' c.id %}">
+        <div class="kpi-label">{{ c.proveedor.nombre }}</div>
+        <div class="kpi-value">${{ c.monto_disponible|floatformat:2 }}</div>
+        <div class="kpi-sub">de ${{ c.monto_otorgado|floatformat:2 }} · usado ${{ c.monto_usado|floatformat:2 }}</div>
+    </a>
+    {% empty %}<div class="empty-state">Sin créditos.</div>{% endfor %}
+</div>
+{% include '_partials/pagination.html' with page=page_obj extra_qs=extra_qs %}
+<dialog id="credito-modal" class="palette-box">
+    <h2 style="padding:24px 24px 0;">
+        <i class="fa-solid fa-credit-card" style="color:var(--credit);"></i> Nuevo crédito
+    </h2>
+    <form method="post" action="{% url 'credito_crear' %}">
+        {% csrf_token %}
+        <div style="padding:24px;">
+            <div class="field-enhanced">
+                <label for="credito-proveedor">Proveedor <span class="required">*</span></label>
+                <select name="proveedor_id" id="credito-proveedor" required class="custom-input">
+                    {% for p in proveedores %}<option value="{{ p.id }}">{{ p.nombre }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="field-enhanced">
+                <label for="credito-monto">Monto otorgado (USD) <span class="required">*</span></label>
+                <div class="input-with-icon">
+                    <i class="fa-solid fa-dollar-sign"></i>
+                    <input name="monto_otorgado" id="credito-monto" type="number" step="0.01"
+                           min="0.01" required class="custom-input" placeholder="0.00">
+                </div>
+            </div>
+            <div class="field-enhanced">
+                <label for="credito-fecha">Fecha apertura</label>
+                <div class="input-with-icon">
+                    <i class="fa-solid fa-calendar-day"></i>
+                    <input name="fecha_apertura" id="credito-fecha" type="date" class="custom-input"
+                           value="{% now 'Y-m-d' %}">
+                </div>
+            </div>
+            <div class="field-enhanced">
+                <label for="credito-notas">Notas</label>
+                <textarea name="notas" id="credito-notas" class="custom-input" rows="2"
+                          placeholder="Opcional"></textarea>
+            </div>
+            <div class="d-flex gap-2 justify-content-end mt-3">
+                <button type="button" class="btn-mini" onclick="this.closest('dialog').close()">Cancelar</button>
+                <button type="submit" class="btn-primary-custom">
+                    <i class="fa-solid fa-check"></i> Crear
+                </button>
+            </div>
+        </div>
+    </form>
+</dialog>
+{% endblock %}

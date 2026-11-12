@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}Cierres de caja · SERROT{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Cierre de caja · {{ hoy }}</h1></div>
+<p>Saldo sistema: <strong>${{ saldo_sistema|floatformat:2 }}</strong></p>
+{% if existente %}<div class="alert alert-info">Cierre del día registrado. Diferencia: ${{ existente.diferencia }}</div>
+{% else %}<form method="post" class="dash-section">{% csrf_token %}
+    <div class="field-enhanced">
+        <label for="saldo-bancario">Saldo bancario</label>
+        <div class="input-with-icon">
+            <i class="fa-solid fa-dollar-sign"></i>
+            <input id="saldo-bancario" class="custom-input" name="saldo_banco"
+                   type="number" step="0.01" required>
+        </div>
+    </div>
+    <div class="field-enhanced">
+        <label for="cierre-notas">Notas</label>
+        <textarea id="cierre-notas" class="custom-input" name="notas" rows="3"></textarea>
+    </div>
+    <button type="submit" class="btn-primary-custom mt-3">Registrar cierre</button>
+</form>{% endif %}
+<h2 class="mt-4">Historial</h2><table class="table-contrast"><thead><tr><th>Fecha</th><th>Sistema</th><th>Banco</th><th>Diferencia</th></tr></thead>
+<tbody>{% for cierre in historial %}<tr><td>{{ cierre.fecha }}</td><td>${{ cierre.saldo_sistema }}</td><td>${{ cierre.saldo_banco }}</td><td>${{ cierre.diferencia }}</td></tr>
+{% empty %}<tr><td colspan="4">Sin cierres.</td></tr>{% endfor %}</tbody></table>
+<style>.dash-section { max-width: 560px; }</style>
+{% endblock %}

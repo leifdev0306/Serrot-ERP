@@ -1,0 +1,413 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}SERROT ERP{% endblock %}</title>
+
+    <script>
+        (function () {
+            var theme = localStorage.getItem('serrot_theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
+    <link href="{% static 'css/design_system.css' %}" rel="stylesheet">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    {% if user.is_authenticated %}
+    <div class="app-wrapper">
+        {% include '_partials/sidebar.html' %}
+
+        <main class="app-main">
+            <header class="navbar-custom">
+                <button type="button" class="navbar-search" onclick="openCommandPalette()">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <span>Buscar… <kbd>Ctrl K</kbd></span>
+                </button>
+                <div class="navbar-right">
+                    {% if tasa_actual %}
+                    <span class="pill-badge" title="Tasa EUR/USD">
+                        <i class="fa-solid fa-euro-sign"></i> {{ tasa_actual.eur_usd }}
+                    </span>
+                    {% endif %}
+                    <span class="pill-badge {% if caja_total < 0 %}danger{% endif %}" title="Caja">
+                        <i class="fa-solid fa-vault"></i> ${{ caja_total|floatformat:2 }}
+                    </span>
+                    <span class="pill-badge credit" title="Crédito disponible">
+                        <i class="fa-solid fa-credit-card"></i> ${{ credito_total|floatformat:2 }}
+                    </span>
+                    <a href="{% url 'pago_nuevo' %}" class="btn-primary-custom">
+                        <i class="fa-solid fa-plus"></i> Pagar
+                    </a>
+                    <button class="notif-bell" id="notif-bell" type="button"
+                            onclick="toggleNotifPanel()" title="Notificaciones"
+                            aria-label="Notificaciones" aria-controls="notif-panel"
+                            aria-expanded="false">
+                        <i class="fa-solid fa-bell"></i>
+                        <span class="notif-bell-badge" id="notif-badge" style="display:none;">0</span>
+                    </button>
+                    <button class="icon-btn" type="button" onclick="toggleTheme()" title="Cambiar tema">
+                        <i class="fa-solid fa-circle-half-stroke"></i>
+                    </button>
+                    <div class="user-menu">
+                        <i class="fa-solid fa-user-circle"></i>
+                        <span>{{ user.username }}</span>
+                        <span class="rol-tag">{{ user_rol }}</span>
+                    </div>
+                    <a href="{% url 'logout' %}" class="icon-btn" title="Salir" aria-label="Salir">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                    </a>
+                </div>
+            </header>
+
+            <div class="content">
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+    </div>
+    {% else %}
+        {% block content_auth %}{% endblock %}
+    {% endif %}
+
+    <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="false"></div>
+    {% if messages %}
+    <script>
+        window.__djangoMessages = [
+            {% for message in messages %}
+            { level: "{{ message.tags|escapejs }}", text: "{{ message|escapejs }}" }{% if not forloop.last %},{% endif %}
+            {% endfor %}
+        ];
+    </script>
+    {% endif %}
+
+    {% if user.is_authenticated %}
+    <div id="command-palette" class="palette-overlay" style="display:none;"
+         onclick="if(event.target===this)closeCommandPalette()">
+        <div class="palette-box">
+            <input type="text" id="palette-input"
+                   placeholder="Buscar contenedor, orden, cliente…"
+                   oninput="onPaletteInput(this.value)" aria-label="Buscar">
+            <div id="palette-results" class="palette-results"></div>
+        </div>
+    </div>
+
+    <div id="notif-panel" class="notif-panel" style="display:none;"
+         onclick="if(event.target===this)closeNotifPanel()">
+        <section class="notif-panel-box" role="dialog" aria-modal="true"
+                 aria-labelledby="notif-panel-title">
+            <header class="notif-panel-header">
+                <h3 id="notif-panel-title"><i class="fa-solid fa-bell"></i> Notificaciones</h3>
+                <button type="button" onclick="closeNotifPanel()" class="icon-btn"
+                        aria-label="Cerrar notificaciones">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </header>
+            <div class="notif-panel-body" id="notif-panel-body" aria-live="polite">
+                <div class="notif-empty">Abre para cargar las notificaciones.</div>
+            </div>
+        </section>
+    </div>
+    {% endif %}
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script>
+        function showToast(level, text) {
+            var levels = ['success', 'warning', 'danger', 'error', 'info'];
+            var normalized = levels.indexOf(level) >= 0 ? level : 'info';
+            if (normalized === 'error') normalized = 'danger';
+            var icons = {
+                success: 'fa-circle-check',
+                warning: 'fa-triangle-exclamation',
+                danger: 'fa-circle-xmark',
+                info: 'fa-circle-info'
+            };
+            var labels = { success: 'Éxito', warning: 'Atención', danger: 'Error', info: 'Info' };
+            var toast = document.createElement('div');
+            var icon = document.createElement('i');
+            var content = document.createElement('div');
+            var heading = document.createElement('strong');
+            var message = document.createElement('p');
+            toast.className = 'toast-notification toast-' + normalized;
+            toast.setAttribute('role', normalized === 'danger' ? 'alert' : 'status');
+            icon.classList.add('fa-solid', icons[normalized]);
+            heading.textContent = labels[normalized];
+            message.textContent = String(text || '');
+            content.append(heading, message);
+            toast.append(icon, content);
+            document.getElementById('toast-container').appendChild(toast);
+            window.setTimeout(function () {
+                toast.classList.add('toast-hiding');
+                window.setTimeout(function () { toast.remove(); }, 300);
+            }, 5000);
+        }
+
+        if (window.__djangoMessages) {
+            window.__djangoMessages.forEach(function (message) {
+                showToast(message.level, message.text);
+            });
+        }
+
+        function toggleTheme() {
+            var current = document.documentElement.getAttribute('data-theme');
+            var next = current === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', next);
+            localStorage.setItem('serrot_theme', next);
+        }
+
+        function setNotificationMessage(text) {
+            var body = document.getElementById('notif-panel-body');
+            var empty = document.createElement('div');
+            empty.className = 'notif-empty';
+            empty.textContent = text;
+            body.replaceChildren(empty);
+        }
+
+        function createNotificationItem(item) {
+            if (!item || !item.accion || typeof item.accion.url !== 'string') return null;
+            var target;
+            try {
+                target = new URL(item.accion.url, window.location.origin);
+            } catch (error) {
+                return null;
+            }
+            if (target.origin !== window.location.origin) return null;
+
+            var severities = ['danger', 'warning', 'info'];
+            var severity = severities.indexOf(item.severidad) >= 0 ? item.severidad : 'info';
+            var icons = {
+                danger: 'fa-circle-exclamation',
+                warning: 'fa-triangle-exclamation',
+                info: 'fa-circle-info'
+            };
+            var link = document.createElement('a');
+            var icon = document.createElement('i');
+            var content = document.createElement('div');
+            var title = document.createElement('strong');
+            var description = document.createElement('p');
+            var arrow = document.createElement('i');
+            link.className = 'notif-item notif-' + severity;
+            link.href = target.pathname + target.search + target.hash;
+            icon.classList.add('fa-solid', icons[severity]);
+            title.textContent = item.titulo || 'Notificación';
+            description.textContent = item.mensaje || '';
+            arrow.className = 'fa-solid fa-chevron-right notif-item-arrow';
+            content.append(title, description);
+            link.append(icon, content, arrow);
+            return link;
+        }
+
+        var notifPanelOpen = false;
+        function toggleNotifPanel() {
+            notifPanelOpen = !notifPanelOpen;
+            document.getElementById('notif-panel').style.display = notifPanelOpen ? 'flex' : 'none';
+            document.getElementById('notif-bell').setAttribute('aria-expanded', String(notifPanelOpen));
+            if (notifPanelOpen) loadNotifications();
+        }
+        function closeNotifPanel() {
+            notifPanelOpen = false;
+            var panel = document.getElementById('notif-panel');
+            var bell = document.getElementById('notif-bell');
+            if (panel) panel.style.display = 'none';
+            if (bell) bell.setAttribute('aria-expanded', 'false');
+        }
+        async function loadNotifications() {
+            var body = document.getElementById('notif-panel-body');
+            try {
+                var response = await fetch('/api/notificaciones/', {
+                    headers: { Accept: 'application/json' }
+                });
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                var result = await response.json();
+                if (!result.ok || !result.data || !Array.isArray(result.data.items)) {
+                    throw new Error('Respuesta de notificaciones inválida.');
+                }
+                body.replaceChildren();
+                result.data.items.forEach(function (item) {
+                    var link = createNotificationItem(item);
+                    if (link) body.appendChild(link);
+                });
+                if (!body.children.length) setNotificationMessage('Sin notificaciones. Todo al día.');
+            } catch (error) {
+                console.error('No se pudieron cargar las notificaciones.', error);
+                setNotificationMessage('No se pudieron cargar las notificaciones.');
+            }
+        }
+        async function refreshNotifBadge() {
+            try {
+                var response = await fetch('/api/notificaciones/', {
+                    headers: { Accept: 'application/json' }
+                });
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                var result = await response.json();
+                if (!result.ok || !result.data) {
+                    throw new Error('Respuesta de notificaciones inválida.');
+                }
+                var total = Number(result.data.total) || 0;
+                var danger = Number(result.data.danger) || 0;
+                var badge = document.getElementById('notif-badge');
+                var bell = document.getElementById('notif-bell');
+                badge.textContent = total > 99 ? '99+' : String(total);
+                badge.style.display = total > 0 ? 'grid' : 'none';
+                bell.classList.toggle('has-notifs', total > 0);
+                badge.classList.toggle('is-danger', danger > 0);
+            } catch (error) {
+                console.error('No se pudo actualizar el contador de notificaciones.', error);
+            }
+        }
+        if (document.getElementById('notif-bell')) {
+            refreshNotifBadge();
+            window.setInterval(function () {
+                if (!document.hidden) refreshNotifBadge();
+            }, 60000);
+        }
+
+        var paletteTimer = null;
+        function openCommandPalette() {
+            var palette = document.getElementById('command-palette');
+            if (!palette) return;
+            palette.style.display = 'flex';
+            document.getElementById('palette-input').focus();
+        }
+        function closeCommandPalette() {
+            var palette = document.getElementById('command-palette');
+            if (!palette) return;
+            palette.style.display = 'none';
+            document.getElementById('palette-input').value = '';
+            document.getElementById('palette-results').replaceChildren();
+        }
+        function onPaletteInput(value) {
+            window.clearTimeout(paletteTimer);
+            var results = document.getElementById('palette-results');
+            if (value.length < 2) {
+                results.replaceChildren();
+                return;
+            }
+            paletteTimer = window.setTimeout(function () {
+                fetch('/api/search/?q=' + encodeURIComponent(value), {
+                    headers: { Accept: 'application/json' }
+                })
+                    .then(function (response) {
+                        if (!response.ok) throw new Error('HTTP ' + response.status);
+                        return response.json();
+                    })
+                    .then(function (result) {
+                        if (!result.ok || !Array.isArray(result.data)) {
+                            throw new Error('Respuesta de búsqueda inválida.');
+                        }
+                        results.replaceChildren();
+                        result.data.forEach(function (item) {
+                            var href = item.tipo === 'contenedor'
+                                ? '/contenedores/' + encodeURIComponent(String(item.id)) + '/'
+                                : item.tipo === 'orden'
+                                    ? '/ordenes/' + encodeURIComponent(String(item.id)) + '/'
+                                    : '';
+                            var row = document.createElement(href ? 'a' : 'div');
+                            var title = document.createElement('strong');
+                            var subtitle = document.createElement('span');
+                            var kind = document.createElement('span');
+                            row.className = 'palette-item';
+                            if (href) row.href = href;
+                            title.textContent = item.titulo || '';
+                            subtitle.textContent = item.subtitulo || '';
+                            kind.className = 'tipo';
+                            kind.textContent = item.tipo || '';
+                            row.append(title, subtitle, kind);
+                            results.appendChild(row);
+                        });
+                        if (!result.data.length) {
+                            var empty = document.createElement('div');
+                            empty.className = 'empty';
+                            empty.textContent = 'Sin resultados';
+                            results.appendChild(empty);
+                        }
+                    })
+                    .catch(function (error) {
+                        console.error('Falló la búsqueda de la command palette.', error);
+                        results.replaceChildren();
+                        var empty = document.createElement('div');
+                        empty.className = 'empty';
+                        empty.textContent = 'No se pudo completar la búsqueda.';
+                        results.appendChild(empty);
+                    });
+            }, 250);
+        }
+
+        document.addEventListener('keydown', function (event) {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+                if (document.getElementById('command-palette')) {
+                    event.preventDefault();
+                    openCommandPalette();
+                }
+            }
+            if (event.key === 'Escape') {
+                closeCommandPalette();
+                closeNotifPanel();
+            }
+        });
+
+        document.addEventListener('submit', function (event) {
+            var button = event.target.querySelector('[data-confirm], button[data-confirm]');
+            var element = button || event.target.closest('[data-confirm]');
+            var message = element && element.dataset.confirm;
+            if (message && !event.target.dataset.confirmed) {
+                event.preventDefault();
+                if (window.confirm(message)) {
+                    event.target.dataset.confirmed = '1';
+                    event.target.submit();
+                }
+            }
+        });
+
+        (function autoFillDates() {
+            var now = new Date();
+            var today = [
+                now.getFullYear(),
+                String(now.getMonth() + 1).padStart(2, '0'),
+                String(now.getDate()).padStart(2, '0')
+            ].join('-');
+            var excludedNames = ['fecha_desde', 'fecha_hasta', 'desde', 'hasta'];
+
+            document.querySelectorAll('input[type="date"]').forEach(function (input) {
+                var excluded = input.hasAttribute('data-no-default') ||
+                    excludedNames.indexOf(input.name) !== -1;
+                if (input.value) {
+                    if (!excluded && input.value === today) input.classList.add('date-today');
+                    return;
+                }
+                if (excluded) return;
+                input.value = today;
+                input.classList.add('date-today');
+            });
+        })();
+
+        document.addEventListener('change', function (event) {
+            var input = event.target;
+            if (!input.matches || !input.matches('input[type="date"]')) return;
+            if (input.hasAttribute('data-no-default') ||
+                ['fecha_desde', 'fecha_hasta', 'desde', 'hasta'].indexOf(input.name) !== -1) {
+                input.classList.remove('date-today');
+                return;
+            }
+            var now = new Date();
+            var today = [
+                now.getFullYear(),
+                String(now.getMonth() + 1).padStart(2, '0'),
+                String(now.getDate()).padStart(2, '0')
+            ].join('-');
+            input.classList.toggle('date-today', input.value === today);
+        });
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

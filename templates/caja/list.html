@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% block title %}Caja · SERROT{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>Caja</h1>
+    <div class="d-flex gap-2">
+        {% if user_rol == 'ADMIN' or user_rol == 'OPERADOR' or user_rol == 'CONTADOR' %}
+            {% if cuentas %}
+            <button type="button" class="btn-mini" onclick="document.getElementById('modal-mov').style.display='flex'">
+                <i class="fa-solid fa-plus"></i> Nuevo movimiento
+            </button>
+            {% endif %}
+        {% endif %}
+        <a href="{% url 'caja_cierres' %}" class="btn-primary-custom">Cierre de caja</a>
+    </div>
+</div>
+
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-label">Saldo total</div>
+        <div class="kpi-value">${{ total_caja|floatformat:2 }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Ingresos del mes</div>
+        <div class="kpi-value">${{ ingresos_mes|floatformat:2 }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Egresos del mes</div>
+        <div class="kpi-value">${{ egresos_mes|floatformat:2 }}</div>
+    </div>
+</div>
+
+<div class="table-responsive">
+    <table class="table-contrast">
+        <thead>
+            <tr><th>Fecha</th><th>Cuenta</th><th>Tipo</th><th>Concepto</th><th>Monto</th></tr>
+        </thead>
+        <tbody>
+            {% for movimiento in page_obj %}
+            <tr>
+                <td>{{ movimiento.fecha }}</td>
+                <td>{{ movimiento.cuenta.nombre }}</td>
+                <td>{{ movimiento.get_tipo_display }}</td>
+                <td>{{ movimiento.concepto|default:"—" }}</td>
+                <td>${{ movimiento.monto|floatformat:2 }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5">Sin movimientos.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% include '_partials/pagination.html' with page=page_obj extra_qs=extra_qs %}
+
+{% if user_rol == 'ADMIN' or user_rol == 'OPERADOR' or user_rol == 'CONTADOR' %}
+{% if cuentas %}
+<div id="modal-mov" class="palette-overlay" style="display:none;"
+     onclick="if(event.target===this)this.style.display='none'">
+    <div class="palette-box movement-modal">
+        <h2>
+            <i class="fa-solid fa-circle-plus"></i> Nuevo movimiento
+        </h2>
+        <form method="post" action="{% url 'caja_movimiento_crear' %}">
+            {% csrf_token %}
+            <div class="field-enhanced">
+                <label for="mv-cuenta">Cuenta <span class="required">*</span></label>
+                <select name="cuenta_id" id="mv-cuenta" class="custom-input" required>
+                    {% for cuenta in cuentas %}
+                    <option value="{{ cuenta.id }}">{{ cuenta.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field-enhanced">
+                <label for="mv-tipo">Tipo</label>
+                <select name="tipo" id="mv-tipo" class="custom-input">
+                    <option value="INGRESO">Ingreso</option>
+                    <option value="EGRESO">Egreso</option>
+                    <option value="AJUSTE">Ajuste</option>
+                </select>
+            </div>
+            <div class="field-enhanced">
+                <label for="mv-monto">Monto <span class="required">*</span></label>
+                <div class="input-with-icon">
+                    <i class="fa-solid fa-dollar-sign"></i>
+                    <input type="number" step="0.01" name="monto" id="mv-monto"
+                           class="custom-input" required placeholder="0.00">
+                </div>
+            </div>
+            <div class="field-enhanced">
+                <label for="mv-fecha">Fecha</label>
+                <div class="input-with-icon">
+                    <i class="fa-solid fa-calendar-day"></i>
+                    <input type="date" name="fecha" id="mv-fecha" class="custom-input"
+                           value="{% now 'Y-m-d' %}">
+                </div>
+            </div>
+            <div class="field-enhanced">
+                <label for="mv-concepto">Concepto</label>
+                <input type="text" name="concepto" id="mv-concepto"
+                       class="custom-input" placeholder="Descripción breve">
+            </div>
+            <div class="d-flex gap-2 justify-content-end mt-4">
+                <button type="button" class="btn-mini"
+                        onclick="document.getElementById('modal-mov').style.display='none'">
+                    Cancelar
+                </button>
+                <button type="submit" class="btn-primary-custom">
+                    <i class="fa-solid fa-check"></i> Guardar
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+<style>
+.movement-modal { padding: 28px; }
+.movement-modal > h2 {
+    margin: 0 0 20px;
+    color: var(--text-primary);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 18px;
+}
+.movement-modal > h2 i { margin-right: 8px; color: var(--accent-primary); }
+.movement-modal .field-enhanced:last-of-type { margin-bottom: 0; }
+@media (max-width: 600px) {
+    .movement-modal { padding: 20px; }
+}
+</style>
+{% endif %}
+{% endif %}
+{% endblock %}

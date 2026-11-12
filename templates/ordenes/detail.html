@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Orden {{ orden.numero }} · SERROT{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Orden {{ orden.numero }}</h1><a href="{% url 'ordenes_list' %}" class="btn-mini">Volver</a></div>
+<p>{{ orden.proveedor.nombre }} · {{ orden.fecha }} · {{ orden.get_estado_display }}</p>
+<table class="table-contrast"><thead><tr><th>Contenedor</th><th>Estado</th><th>Factura USD</th></tr></thead>
+<tbody>{% for c in contenedores %}<tr><td><a href="{% url 'contenedor_detalle' c.id %}">{{ c.numero_contenedor }}</a></td><td>{{ c.get_estado_display }}</td><td>${{ c.valor_factura_usd }}</td></tr>
+{% empty %}<tr><td colspan="3">Sin contenedores.</td></tr>{% endfor %}</tbody></table>
+{% endblock %}

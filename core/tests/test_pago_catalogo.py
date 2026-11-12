@@ -1,0 +1,204 @@
+"""Pruebas del catálogo filtrable y el registro de pagos de una sola página."""
+import json
+from datetime import date
+from decimal import Decimal
+
+from django.contrib.auth.models import User
+from django.test import TestCase
+
+from core.forms import PagoCatalogoForm
+from core.models import (
+    Contenedor, Credito, MovimientoCredito, Naviera, Orden, Pago, PerfilUsuario,
+    Producto, Proveedor,
+)
+
+
+class PagoCatalogoTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.proveedor = Proveedor.objects.create(nombre='Proveedor catálogo')
+        cls.naviera = Naviera.objects.create(nombre='Naviera catálogo')
+        cls.producto = Producto.objects.create(nombre='Producto catálogo')
+        cls.orden = Orden.objects.create(
+            numero='ORD-CATALOGO',
+            proveedor=cls.proveedor,
+            fecha=date.today(),
+        )
+        cls.user = User.objects.create_user(username='pago-operator', password='test')
+        PerfilUsuario.objects.get_or_create(usuario=cls.user, defaults={'rol': 'OPERADOR'})
+
+    def crear_contenedor(self, numero='CAT00000001', valor='100.00'):
+        return Contenedor.objects.create(
+            numero_contenedor=numero,
+            orden=self.orden,
+            proveedor=self.proveedor,
+            naviera=self.naviera,
+            producto=self.producto,
+            valor_factura_usd=Decimal(valor),
+        )
+
+    def crear_pendiente(self, contenedor, tipo, monto):
+        return Pago.objects.create(
+            contenedor=contenedor,
+            tipo=tipo,
+            estado='PENDIENTE',
+            monto_usd=Decimal(monto),
+        )
+
+    def form_data(self, container, amount, budget='100.00', mode='AUTO', **extra):
+        data = {
+            'monto_presupuesto': budget,
+            'tipo_pago': mode,
+            'metodo_pago': 'TRANSFERENCIA',
+            'asignaciones': json.dumps([{
+                'tipo': 'contenedor',
+                'id': container.pk,
+                'monto': amount,
+            }]),
+        }
+        data.update(extra)
+        return data
+
+    def test_form_accepts_budget_rounding_tolerance_only(self):
+        container = self.crear_contenedor()
+        self.crear_pendiente(container, 'DEPOSITO', '20.00')
+
+        within_tolerance = PagoCatalogoForm(
+            self.form_data(container, '10.02', budget='10.00'),
+        )
+        outside_tolerance = PagoCatalogoForm(
+            self.form_data(container, '10.03', budget='10.00'),
+        )
+
+        self.assertTrue(within_tolerance.is_valid(), within_tolerance.errors)
+        self.assertFalse(outside_tolerance.is_valid())
+
+    def test_form_rejects_duplicate_and_subcent_assignments(self):
+        container = self.crear_contenedor()
+        self.crear_pendiente(container, 'DEPOSITO', '20.00')
+        duplicated = self.form_data(container, '1.00')
+        duplicated['asignaciones'] = json.dumps([
+            {'tipo': 'contenedor', 'id': container.pk, 'monto': '1.00'},
+            {'tipo': 'contenedor', 'id': container.pk, 'monto': '2.00'},
+        ])
+        subcent = self.form_data(container, '1.001')
+
+        self.assertFalse(PagoCatalogoForm(duplicated).is_valid())
+        self.assertFalse(PagoCatalogoForm(subcent).is_valid())
+
+    def test_mode_limit_is_checked_against_pending_type(self):
+        container = self.crear_contenedor()
+        self.crear_pendiente(container, 'DEPOSITO', '20.00')
+
+        form = PagoCatalogoForm(
+            self.form_data(container, '20.01', mode='DEPOSITO'),
+        )
+
+        self.assertFalse(form.is_valid())
+
+    def test_catalogue_is_filtered_and_paginated_server_side(self):
+        for index in range(21):
+            container = self.crear_contenedor(f'CAT{index:08d}')
+            self.crear_pendiente(container, 'DEPOSITO', '10.00')
+        no_deposit = self.crear_contenedor('CAT-NO-DEPOSIT')
+        self.crear_pendiente(no_deposit, 'SALDO', '10.00')
+        self.client.force_login(self.user)
+
+        response = self.client.get('/pagos/nuevo/?modo=DEPOSITO')
+        partial = self.client.get('/pagos/catalogo/?modo=DEPOSITO&page=2')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['total_resultados'], 21)
+        self.assertEqual(len(response.context['page_obj']), 20)
+        self.assertNotContains(response, 'CAT-NO-DEPOSIT')
+        self.assertEqual(partial.status_code, 200)
+        self.assertEqual(partial.context['total_resultados'], 21)
+        self.assertEqual(len(partial.context['page_obj']), 1)
+
+    def test_auto_post_splits_between_deposit_and_balance_atomically(self):
+        container = self.crear_contenedor()
+        self.crear_pendiente(container, 'DEPOSITO', '20.00')
+        self.crear_pendiente(container, 'SALDO', '30.00')
+        self.client.force_login(self.user)
+
+        response = self.client.post('/pagos/nuevo/', {
+            **self.form_data(container, '35.00', budget='35.00'),
+            'fecha_pago': date.today().isoformat(),
+        })
+
+        self.assertRedirects(response, '/pagos/')
+        payments = list(Pago.objects.filter(contenedor=container).order_by('tipo', 'estado'))
+        paid = {
+            (payment.tipo, payment.estado): payment.monto_usd
+            for payment in payments
+        }
+        self.assertEqual(paid[('DEPOSITO', 'PAGADO')], Decimal('20.00'))
+        self.assertEqual(paid[('SALDO', 'PAGADO')], Decimal('15.00'))
+        self.assertEqual(paid[('SALDO', 'PENDIENTE')], Decimal('15.00'))
+
+    def test_expense_extra_can_be_paid_without_pending_balance(self):
+        container = self.crear_contenedor()
+        self.client.force_login(self.user)
+
+        response = self.client.post('/pagos/nuevo/', self.form_data(
+            container,
+            '25.00',
+            budget='25.00',
+            mode='GASTO_EXTRA',
+        ))
+
+        self.assertRedirects(response, '/pagos/')
+        expense = Pago.objects.get(contenedor=container)
+        self.assertEqual(expense.tipo, 'GASTO_EXTRA')
+        self.assertEqual(expense.estado, 'PAGADO')
+        self.assertEqual(expense.monto_usd, Decimal('25.00'))
+
+    def test_credit_payment_records_usage_once(self):
+        container = self.crear_contenedor()
+        self.crear_pendiente(container, 'DEPOSITO', '20.00')
+        credit = Credito.objects.create(
+            proveedor=self.proveedor,
+            monto_otorgado=Decimal('50.00'),
+            fecha_apertura=date.today(),
+        )
+        self.client.force_login(self.user)
+        data = self.form_data(
+            container,
+            '10.00',
+            budget='10.00',
+            metodo_pago='CREDITO',
+            credito_id=credit.pk,
+        )
+
+        response = self.client.post('/pagos/nuevo/', data)
+
+        self.assertRedirects(response, '/pagos/')
+        credit.refresh_from_db()
+        self.assertEqual(credit.monto_usado, Decimal('10.00'))
+        self.assertEqual(MovimientoCredito.objects.filter(credito=credit, tipo='USO').count(), 1)
+
+    def test_invalid_post_keeps_assignments_for_correction(self):
+        container = self.crear_contenedor()
+        self.crear_pendiente(container, 'DEPOSITO', '20.00')
+        credit = Credito.objects.create(
+            proveedor=self.proveedor,
+            monto_otorgado=Decimal('5.00'),
+            fecha_apertura=date.today(),
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.post('/pagos/nuevo/', self.form_data(
+            container,
+            '10.00',
+            budget='10.00',
+            metodo_pago='CREDITO',
+            credito_id=credit.pk,
+        ))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['initial_budget'], '10.00')
+        self.assertEqual(
+            response.context['initial_assignments'][0]['amount'],
+            '10.00',
+        )
+        self.assertContains(response, 'Crédito insuficiente.')

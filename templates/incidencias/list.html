@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Incidencias · SERROT{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Incidencias</h1></div>
+<table class="table-contrast">
+    <thead><tr><th>Contenedor</th><th>Descripción</th><th>Estado</th><th>Fecha</th><th></th></tr></thead>
+    <tbody>{% for i in page_obj %}<tr>
+        <td><a href="{% url 'contenedor_detalle' i.contenedor.id %}">{{ i.contenedor.numero_contenedor }}</a></td>
+        <td>{{ i.descripcion|truncatechars:80 }}</td><td>{% if i.resuelta %}Resuelta{% else %}Activa{% endif %}</td>
+        <td>{{ i.fecha_creacion|date:"d M H:i" }}</td><td>
+        {% if not i.resuelta %}<form method="post" action="{% url 'incidencia_resolver' i.id %}">{% csrf_token %}<button class="btn-mini">Resolver</button></form>{% endif %}
+        </td></tr>
+    {% empty %}<tr><td colspan="5">Sin incidencias.</td></tr>{% endfor %}</tbody>
+</table>
+{% include '_partials/pagination.html' with page=page_obj extra_qs=extra_qs %}
+{% endblock %}

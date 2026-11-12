@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="UTF-8"><title>Informe de pago</title></head>
+<body>
+    <h1>Informe de pagos · {{ contenedor.numero_contenedor }}</h1>
+    <p>Orden {{ contenedor.orden.numero }} · Proveedor {{ contenedor.proveedor.nombre }}</p>
+    <table>
+        <thead><tr><th>Tipo</th><th>Estado</th><th>Monto USD</th><th>Fecha</th><th>Referencia</th></tr></thead>
+        <tbody>{% for pago in movimientos %}
+        <tr><td>{{ pago.get_tipo_display }}</td><td>{{ pago.get_estado_display }}</td>
+            <td>{{ pago.monto_usd }}</td><td>{{ pago.fecha_pago|default:pago.fecha_vencimiento }}</td>
+            <td>{{ pago.numero_referencia }}</td></tr>
+        {% empty %}<tr><td colspan="5">Sin pagos.</td></tr>{% endfor %}</tbody>
+    </table>
+    <p>Saldo pendiente: {{ contenedor.saldo_pendiente }}</p>
+</body>
+</html>

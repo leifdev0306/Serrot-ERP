@@ -1,0 +1,174 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}Vista previa de importación · SERROT{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1><i class="fa-solid fa-eye preview-heading-icon"></i> Vista previa</h1>
+        <p class="muted">
+            {{ filename }} · {{ filas|length }} fila{{ filas|length|pluralize }} detectada{{ filas|length|pluralize }}
+            {% if header_row_index >= 0 %}· encabezados en fila {{ header_row_index|add:1 }}{% endif %}
+        </p>
+    </div>
+    <a href="{% url 'excel_importar' %}" class="btn-mini">
+        <i class="fa-solid fa-arrow-left"></i> Cancelar
+    </a>
+</div>
+
+{% if errores %}
+<div class="alert alert-danger">
+    <i class="fa-solid fa-triangle-exclamation"></i>
+    <div>
+        <strong>{{ errores|length }} error{{ errores|length|pluralize }} detectado{{ errores|length|pluralize }}</strong>
+        <ul class="preview-message-list">
+            {% for error in errores %}<li>{{ error }}</li>{% endfor %}
+        </ul>
+    </div>
+</div>
+{% endif %}
+
+{% if duplicados %}
+<div class="alert alert-warning">
+    <i class="fa-solid fa-copy"></i>
+    <div>
+        <strong>Duplicados ignorados</strong>
+        <ul class="preview-message-list">
+            {% for duplicate in duplicados %}<li>{{ duplicate }}</li>{% endfor %}
+        </ul>
+    </div>
+</div>
+{% endif %}
+
+{% if filas %}
+<div class="preview-summary">
+    <div class="preview-stat preview-stat-primary">
+        <span class="preview-stat-label">Contenedores únicos</span>
+        <strong class="preview-stat-value">{{ filas|length }}</strong>
+    </div>
+    <div class="preview-stat">
+        <span class="preview-stat-label">Filas con errores</span>
+        <strong class="preview-stat-value {% if errores %}preview-error-count{% else %}preview-ok-count{% endif %}">
+            {{ errores|length }}
+        </strong>
+    </div>
+    <div class="preview-stat">
+        <span class="preview-stat-label">Duplicados omitidos</span>
+        <strong class="preview-stat-value">{{ duplicados|length }}</strong>
+    </div>
+</div>
+
+<div class="table-contrast-wrapper preview-table-wrapper">
+    <table class="table-contrast">
+        <thead>
+            <tr>
+                <th>#</th><th>Contenedor</th><th>Orden padre</th>
+                <th>Producto</th><th>Proveedor</th><th>Importadora</th>
+                <th class="text-end">Factura USD</th><th class="text-end">Depósito</th>
+                <th class="text-end">Pagado</th><th>ETA</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in filas %}
+            <tr>
+                <td><span class="num preview-row-number">{{ forloop.counter }}</span></td>
+                <td><strong class="num">{{ row.numero_contenedor }}</strong></td>
+                <td><span class="num preview-order">{{ row.orden_padre|default:"—" }}</span></td>
+                <td>{{ row.producto|default:"—" }}</td>
+                <td>{{ row.proveedor|default:"—" }}</td>
+                <td>{{ row.cliente|default:"—" }}</td>
+                <td class="text-end">
+                    {% if row.valor_factura_usd %}${{ row.valor_factura_usd|floatformat:2|intcomma }}{% else %}—{% endif %}
+                </td>
+                <td class="text-end">
+                    {% if row.deposito_planeado %}${{ row.deposito_planeado|floatformat:2|intcomma }}{% else %}—{% endif %}
+                </td>
+                <td class="text-end">
+                    {% if row.pagado_historico %}${{ row.pagado_historico|floatformat:2|intcomma }}{% else %}—{% endif %}
+                </td>
+                <td>{{ row.eta_actual|date:"d M Y"|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="preview-actions">
+    <a href="{% url 'excel_importar' %}" class="btn-mini">
+        <i class="fa-solid fa-xmark"></i> Cancelar
+    </a>
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="confirm">
+        <button type="submit" class="btn-primary-custom">
+            <i class="fa-solid fa-check"></i> Importar {{ filas|length }} fila{{ filas|length|pluralize }}
+        </button>
+    </form>
+</div>
+{% else %}
+<div class="data-empty">
+    <i class="fa-solid fa-file-circle-xmark"></i>
+    <h5>No hay filas válidas</h5>
+    <p>Revisa el archivo o vuelve a subirlo.</p>
+    <a href="{% url 'excel_importar' %}" class="btn-primary-custom mt-3">
+        <i class="fa-solid fa-arrow-left"></i> Volver
+    </a>
+</div>
+{% endif %}
+
+<style>
+.preview-heading-icon { color: var(--success); }
+.preview-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+}
+.preview-stat {
+    padding: 16px 20px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur);
+}
+.preview-stat-primary {
+    border-color: rgba(59, 130, 246, 0.3);
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(139, 92, 246, 0.10));
+}
+.preview-stat-label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--text-secondary);
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+.preview-stat-value {
+    color: var(--text-primary);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 24px;
+    font-weight: 800;
+}
+.preview-error-count { color: var(--danger); }
+.preview-ok-count { color: var(--success); }
+.preview-message-list { margin: 6px 0 0; padding-left: 20px; }
+.preview-table-wrapper { max-height: 65vh; }
+.preview-row-number { color: var(--text-tertiary); }
+.preview-order { color: var(--text-secondary); }
+.preview-actions {
+    position: sticky;
+    bottom: 20px;
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 32px;
+    padding: 20px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur);
+}
+@media (max-width: 600px) {
+    .preview-actions { bottom: 8px; padding: 12px; }
+}
+</style>
+{% endblock %}

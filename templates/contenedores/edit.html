@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+{% block title %}{% if es_nuevo %}Nuevo contenedor{% else %}Editar {{ contenedor.numero_contenedor }}{% endif %} · SERROT{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>
+            <i class="fa-solid fa-box" style="color:var(--accent-primary);"></i>
+            {% if es_nuevo %}Nuevo contenedor{% else %}Editar {{ contenedor.numero_contenedor }}{% endif %}
+        </h1>
+        <p class="muted">
+            {% if es_nuevo %}Completa los datos del contenedor.{% else %}Actualiza los datos del contenedor.{% endif %}
+        </p>
+    </div>
+    <a href="{% if contenedor %}{% url 'contenedor_detalle' contenedor.id %}{% else %}{% url 'contenedores_lista' %}{% endif %}"
+       class="btn-mini">
+        <i class="fa-solid fa-arrow-left"></i> Volver
+    </a>
+</div>
+
+<form method="post" class="dash-section container-edit-form">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+
+    <div class="section-header"><h2><i class="fa-solid fa-tag"></i> Identificación</h2></div>
+    <div class="container-edit-grid two-columns">
+        <div class="field-enhanced">
+            <label for="{{ form.numero_contenedor.id_for_label }}">Nº contenedor <span class="required">*</span></label>
+            <div class="input-with-icon">
+                <i class="fa-solid fa-box"></i>{{ form.numero_contenedor }}
+            </div>
+            {% for error in form.numero_contenedor.errors %}<div class="form-field-error">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="field-enhanced">
+            <label for="{{ form.orden.id_for_label }}">Orden <span class="required">*</span></label>
+            {{ form.orden }}
+            {% for error in form.orden.errors %}<div class="form-field-error">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="field-enhanced">
+            <label for="{{ form.proveedor.id_for_label }}">Proveedor <span class="required">*</span></label>
+            {{ form.proveedor }}
+            {% for error in form.proveedor.errors %}<div class="form-field-error">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="field-enhanced">
+            <label for="{{ form.naviera.id_for_label }}">Naviera</label>
+            {{ form.naviera }}
+            {% for error in form.naviera.errors %}<div class="form-field-error">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="field-enhanced">
+            <label for="{{ form.producto.id_for_label }}">Producto <span class="required">*</span></label>
+            {{ form.producto }}
+            {% for error in form.producto.errors %}<div class="form-field-error">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="field-enhanced">
+            <label for="{{ form.cliente_final.id_for_label }}">Cliente final</label>
+            {{ form.cliente_final }}
+            {% for error in form.cliente_final.errors %}<div class="form-field-error">{{ error }}</div>{% endfor %}
+        </div>
+    </div>
+
+    <div class="section-header"><h2><i class="fa-solid fa-ship"></i> Logística</h2></div>
+    <div class="container-edit-grid two-columns">
+        <div class="field-enhanced">
+            <label for="{{ form.bl.id_for_label }}">BL</label>
+            <div class="input-with-icon"><i class="fa-solid fa-file-lines"></i>{{ form.bl }}</div>
+            {% for error in form.bl.errors %}<div class="form-field-error">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="field-enhanced">
+            <label for="{{ form.swb.id_for_label }}">SWB</label>
+            <div class="input-with-icon"><i class="fa-solid fa-file-signature"></i>{{ form.swb }}</div>
+            {% for error in form.swb.errors %}<div class="form-field-error">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="field-enhanced">
+            <label for="{{ form.precinto.id_for_label }}">Precinto</label>
+            <div class="input-with-icon"><i class="fa-solid fa-lock"></i>{{ form.precinto }}</div>
+            {% for error in form.precinto.errors %}<div class="form-field-error">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="field-enhanced">
+            <label for="{{ form.numero_manifiesto.id_for_label }}">Manifiesto</label>
+            <div class="input-with-icon"><i class="fa-solid fa-file-contract"></i>{{ form.numero_manifiesto }}</div>
+            {% for error in form.numero_manifiesto.errors %}<div class="form-field-error">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="field-enhanced">
+            <label for="{{ form.fecha_zarpe.id_for_label }}">Fecha zarpe</label>
+            <div class="input-with-icon"><i class="fa-solid fa-calendar-day"></i>{{ form.fecha_zarpe }}</div>
+            {% for error in form.fecha_zarpe.errors %}<div class="form-field-error">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="field-enhanced">
+            <label for="{{ form.eta_actual.id_for_label }}">ETA actual</label>
+            <div class="input-with-icon"><i class="fa-solid fa-anchor"></i>{{ form.eta_actual }}</div>
+            {% for error in form.eta_actual.errors %}<div class="form-field-error">{{ error }}</div>{% endfor %}
+        </div>
+    </div>
+
+    <div class="section-header"><h2><i class="fa-solid fa-dollar-sign"></i> Valores</h2></div>
+    <div class="container-edit-grid three-columns">
+        <div class="field-enhanced">
+            <label for="{{ form.valor_factura_usd.id_for_label }}">Factura USD <span class="required">*</span></label>
+            <div class="input-with-icon"><i class="fa-solid fa-dollar-sign"></i>{{ form.valor_factura_usd }}</div>
+            {% for error in form.valor_factura_usd.errors %}<div class="form-field-error">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="field-enhanced">
+            <label for="{{ form.valor_factura_eur.id_for_label }}">Factura EUR</label>
+            <div class="input-with-icon"><i class="fa-solid fa-euro-sign"></i>{{ form.valor_factura_eur }}</div>
+            {% for error in form.valor_factura_eur.errors %}<div class="form-field-error">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="field-enhanced">
+            <label for="{{ form.precio_venta_usd.id_for_label }}">Precio venta USD</label>
+            <div class="input-with-icon"><i class="fa-solid fa-tag"></i>{{ form.precio_venta_usd }}</div>
+            {% for error in form.precio_venta_usd.errors %}<div class="form-field-error">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="field-enhanced">
+            <label for="{{ form.flete_usd.id_for_label }}">Flete</label>
+            <div class="input-with-icon"><i class="fa-solid fa-truck"></i>{{ form.flete_usd }}</div>
+            {% for error in form.flete_usd.errors %}<div class="form-field-error">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="field-enhanced">
+            <label for="{{ form.seguro_usd.id_for_label }}">Seguro</label>
+            <div class="input-with-icon"><i class="fa-solid fa-shield"></i>{{ form.seguro_usd }}</div>
+            {% for error in form.seguro_usd.errors %}<div class="form-field-error">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="field-enhanced">
+            <label for="{{ form.gastos_extra_usd.id_for_label }}">Gastos extra</label>
+            <div class="input-with-icon"><i class="fa-solid fa-receipt"></i>{{ form.gastos_extra_usd }}</div>
+            {% for error in form.gastos_extra_usd.errors %}<div class="form-field-error">{{ error }}</div>{% endfor %}
+        </div>
+    </div>
+
+    <div class="field-enhanced">
+        <label for="{{ form.destino.id_for_label }}">Destino</label>
+        <div class="input-with-icon"><i class="fa-solid fa-location-dot"></i>{{ form.destino }}</div>
+        {% for error in form.destino.errors %}<div class="form-field-error">{{ error }}</div>{% endfor %}
+    </div>
+
+    <div class="d-flex gap-2 mt-4">
+        <button type="submit" class="btn-primary-custom">
+            <i class="fa-solid fa-check"></i> Guardar
+        </button>
+        <a href="{% if contenedor %}{% url 'contenedor_detalle' contenedor.id %}{% else %}{% url 'contenedores_lista' %}{% endif %}"
+           class="btn-mini">Cancelar</a>
+    </div>
+</form>
+
+<style>
+.container-edit-form { max-width: 900px; }
+.section-header {
+    margin: 20px 0 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+.section-header:first-of-type { margin-top: 0; }
+.section-header h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 15px;
+}
+.section-header i { color: var(--accent-primary); }
+.container-edit-grid { display: grid; gap: 16px; }
+.container-edit-grid.two-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.container-edit-grid.three-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.form-field-error { margin-top: 4px; color: var(--danger); font-size: 11px; }
+@media (max-width: 680px) {
+    .container-edit-grid.two-columns,
+    .container-edit-grid.three-columns { grid-template-columns: 1fr; }
+}
+</style>
+{% endblock %}

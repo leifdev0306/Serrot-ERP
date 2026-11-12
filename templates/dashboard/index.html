@@ -1,0 +1,202 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}Dashboard · SERROT{% endblock %}
+{% block content %}
+
+{% if caja_negativa %}
+<div class="alert alert-danger attention-alert">
+    <i class="fa-solid fa-circle-exclamation"></i>
+    <div>
+        <strong>Alerta crítica: Caja en negativo</strong>
+        <p>Saldo actual: ${{ caja_total|floatformat:2|intcomma }}. Registra un ingreso o ajusta la conciliación.</p>
+    </div>
+    <a href="{% url 'caja_lista' %}" class="btn-mini attention-action">Ir a Caja</a>
+</div>
+{% endif %}
+
+<div class="page-header">
+    <div>
+        <h1>Hola, {{ user.username }} <span class="greeting">👋</span></h1>
+        <p class="muted">{% now "l j \d\e F \d\e Y" %}</p>
+    </div>
+    <a href="{% url 'pago_nuevo' %}" class="btn-primary-custom">
+        <i class="fa-solid fa-plus"></i> Nuevo pago
+    </a>
+</div>
+
+<div class="kpi-grid">
+    <div class="kpi-card primary-metric {% if pagos_urgentes %}attention{% endif %}">
+        <div class="kpi-label">Pagos urgentes</div>
+        <div class="kpi-value">{{ pagos_urgentes }}</div>
+        <div class="kpi-sub">Próximos 14 días</div>
+        {% if pagos_urgentes %}
+        <span class="kpi-trend down"><i class="fa-solid fa-arrow-up"></i> Requiere acción</span>
+        {% else %}
+        <span class="kpi-trend up"><i class="fa-solid fa-check"></i> Todo al día</span>
+        {% endif %}
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Arribos próximos</div>
+        <div class="kpi-value">{{ arribos_proximos|length }}</div>
+        <div class="kpi-sub">Ventana de 14 días</div>
+    </div>
+    <div class="kpi-card success">
+        <div class="kpi-label">Pagado este mes</div>
+        <div class="kpi-value">${{ pagado_mes|floatformat:0|intcomma }}</div>
+        <div class="kpi-sub">USD</div>
+    </div>
+    <div class="kpi-card credit">
+        <div class="kpi-label">Crédito disponible</div>
+        <div class="kpi-value">${{ credito_disponible|floatformat:0|intcomma }}</div>
+        <div class="kpi-sub">USD</div>
+    </div>
+</div>
+
+{% if not cierre_hoy %}
+<div class="alert alert-warning close-alert">
+    <div class="close-alert-copy">
+        <i class="fa-solid fa-clock-rotate-left"></i>
+        <div>
+            <strong>Cierre de caja del día pendiente</strong>
+            <p>Registra la conciliación bancaria antes de terminar el día.</p>
+        </div>
+    </div>
+    <a href="{% url 'caja_cierres' %}" class="btn-amber">
+        <i class="fa-solid fa-lock"></i> Cerrar ahora
+    </a>
+</div>
+{% endif %}
+
+{% if notificaciones.items %}
+<section class="dash-section attention-section">
+    <div class="section-header">
+        <h2><i class="fa-solid fa-bell"></i> Requieren tu atención</h2>
+        <span class="badge-warning">{{ notificaciones.total }}</span>
+    </div>
+    <div class="stagger-in attention-list">
+        {% for notification in notificaciones.items|slice:":5" %}
+        <div class="action-card {% if notification.severidad == 'danger' %}danger{% elif notification.severidad == 'warning' %}warn{% endif %}">
+            <i class="fa-solid {% if notification.severidad == 'danger' %}fa-circle-exclamation{% elif notification.severidad == 'warning' %}fa-triangle-exclamation{% else %}fa-circle-info{% endif %}"></i>
+            <div>
+                <strong>{{ notification.titulo }}</strong>
+                <p>{{ notification.mensaje }}</p>
+            </div>
+            <a href="{{ notification.accion.url }}" class="btn-mini">{{ notification.accion.label }}</a>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<div class="row-2">
+    <section class="dash-section">
+        <div class="section-header">
+            <h2><i class="fa-solid fa-fire"></i> Atención inmediata</h2>
+        </div>
+
+        {% if detenidos %}
+        <h3 class="sub-heading danger-heading"><i class="fa-solid fa-lock"></i> Detenidos</h3>
+        {% for container in detenidos %}
+        <div class="action-card danger">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <div>
+                <strong>{{ container.numero_contenedor }}</strong>
+                <p>{{ container.orden.numero }} · {{ container.proveedor.nombre }}</p>
+            </div>
+            <a href="{% url 'contenedor_detalle' container.id %}" class="btn-mini">Ver</a>
+        </div>
+        {% endfor %}
+        {% endif %}
+
+        {% if urgentes %}
+        <h3 class="sub-heading warning-heading"><i class="fa-solid fa-clock"></i> Pagos por vencer</h3>
+        {% for payment in urgentes %}
+        <div class="action-card warn">
+            <i class="fa-solid fa-clock"></i>
+            <div>
+                <strong>{{ payment.contenedor.numero_contenedor }}</strong>
+                <p>{{ payment.get_tipo_display }} · ${{ payment.monto_usd|floatformat:2|intcomma }} · vence {{ payment.fecha_vencimiento|date:"d M" }}</p>
+            </div>
+            <a href="{% url 'pago_nuevo' %}?contenedor={{ payment.contenedor_id }}" class="btn-amber compact-action">Pagar</a>
+        </div>
+        {% endfor %}
+        {% endif %}
+
+        {% if not detenidos and not urgentes %}
+        <div class="empty-state">
+            <i class="fa-solid fa-circle-check"></i>
+            <p class="empty-title">Sin incidencias urgentes</p>
+            <p>Todo bajo control.</p>
+        </div>
+        {% endif %}
+    </section>
+
+    <section class="dash-section">
+        <div class="section-header">
+            <h2><i class="fa-solid fa-ship"></i> Próximos arribos</h2>
+            <span class="badge-info">{{ arribos_proximos|length }}</span>
+        </div>
+        {% if arribos_proximos %}
+        <div class="table-contrast-wrapper">
+            <table class="table-contrast">
+                <thead><tr><th>Contenedor</th><th>ETA</th><th>Proveedor</th></tr></thead>
+                <tbody>
+                    {% for container in arribos_proximos %}
+                    <tr>
+                        <td><a href="{% url 'contenedor_detalle' container.id %}" class="num table-container-link">{{ container.numero_contenedor }}</a></td>
+                        <td>{{ container.eta_actual|date:"d M Y" }}</td>
+                        <td>{{ container.proveedor.nombre }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <i class="fa-solid fa-ship"></i>
+            <p>Sin arribos en los próximos 14 días.</p>
+        </div>
+        {% endif %}
+
+        <div class="section-header logistics-header">
+            <h2><i class="fa-solid fa-clipboard-check"></i> Logística pendiente</h2>
+        </div>
+        <div class="mini-stats">
+            <div>
+                <strong class="{% if sin_swb > 0 %}stat-warning{% else %}stat-success{% endif %}">{{ sin_swb }}</strong>
+                <span>Sin SWB</span>
+            </div>
+            <div>
+                <strong class="{% if sin_manifiesto > 0 %}stat-warning{% else %}stat-success{% endif %}">{{ sin_manifiesto }}</strong>
+                <span>Sin manifiesto</span>
+            </div>
+        </div>
+    </section>
+</div>
+
+<style>
+.attention-alert { animation: pulse-attention 3s infinite; }
+.attention-alert p,
+.close-alert p { margin: 4px 0 0; }
+.attention-action { margin-left: auto; }
+.greeting { font-size: 24px; }
+.close-alert { justify-content: space-between; align-items: center; }
+.close-alert-copy { display: flex; align-items: center; gap: 12px; }
+.close-alert-copy > i { font-size: 20px; }
+.attention-section { margin-bottom: 24px; }
+.attention-list { display: flex; flex-direction: column; gap: 8px; }
+.sub-heading { margin: 0 0 10px; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+.danger-heading { color: var(--danger); }
+.warning-heading { margin-top: 20px; color: var(--warning); }
+.compact-action { flex-shrink: 0; padding: 6px 12px; font-size: 11px; }
+.empty-title { color: var(--text-primary); font-weight: 600; }
+.table-container-link { font-weight: 700; }
+.logistics-header { margin-top: 24px; }
+.stat-warning { color: var(--warning) !important; }
+.stat-success { color: var(--success) !important; }
+@media (max-width: 600px) {
+    .close-alert { align-items: flex-start; flex-direction: column; }
+    .attention-action { margin-left: 0; }
+}
+</style>
+{% endblock %}

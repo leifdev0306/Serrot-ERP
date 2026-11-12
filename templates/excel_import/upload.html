@@ -1,0 +1,262 @@
+{% extends 'base.html' %}
+{% block title %}Importar Excel · SERROT{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1><i class="fa-solid fa-file-excel upload-heading-icon"></i> Importar Excel</h1>
+        <p class="muted">Sube el archivo, revisa la vista previa y confirma sin volver a cargarlo.</p>
+    </div>
+    <a href="{% url 'contenedores_lista' %}" class="btn-mini">
+        <i class="fa-solid fa-arrow-left"></i> Volver
+    </a>
+</div>
+
+<div class="excel-upload-wrapper">
+    <form method="post" enctype="multipart/form-data" id="upload-form">
+        {% csrf_token %}
+        <label for="file-input" class="dropzone" id="dropzone">
+            <input type="file" name="archivo" id="file-input"
+                   accept=".xlsx,.xlsm" hidden required>
+            <span class="dropzone-icon"><i class="fa-solid fa-cloud-arrow-up"></i></span>
+            <span class="dropzone-title">Arrastra el Excel aquí</span>
+            <span class="dropzone-subtitle">o haz clic para seleccionar el archivo</span>
+            <span class="dropzone-formats">
+                <span class="badge-info">.xlsx</span>
+                <span class="badge-info">.xlsm</span>
+            </span>
+            <span class="dropzone-file" id="file-preview" style="display:none;">
+                <i class="fa-solid fa-file-excel"></i>
+                <span class="dropzone-file-info">
+                    <strong id="file-name"></strong>
+                    <span id="file-size"></span>
+                </span>
+                <button type="button" class="dropzone-remove" onclick="clearFile(event)"
+                        aria-label="Quitar archivo seleccionado">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </span>
+        </label>
+
+        <div class="upload-actions">
+            <a href="{% url 'contenedores_lista' %}" class="btn-mini">
+                <i class="fa-solid fa-xmark"></i> Cancelar
+            </a>
+            <button type="submit" class="btn-primary-custom" id="submit-btn" disabled>
+                <i class="fa-solid fa-eye"></i> Previsualizar
+            </button>
+        </div>
+    </form>
+
+    <section class="excel-help">
+        <div class="excel-help-header">
+            <i class="fa-solid fa-circle-info"></i>
+            <strong>Estructura esperada</strong>
+        </div>
+        <div class="excel-help-grid">
+            <div>
+                <strong>Campos principales</strong>
+                <p>Container, PRODUCTO, Marca y Costo. La fila de encabezados se detecta automáticamente.</p>
+            </div>
+            <div>
+                <strong>Datos opcionales</strong>
+                <p>Número contrato, ETA, Naviera, Importadora, SWB, Peso, Depósito y pagos.</p>
+            </div>
+            <div>
+                <strong>Pagos históricos</strong>
+                <p>Los pagos previos se importan como históricos y no afectan la caja.</p>
+            </div>
+        </div>
+    </section>
+</div>
+
+<style>
+.excel-upload-wrapper { max-width: 800px; margin: 0 auto; }
+.upload-heading-icon { color: var(--success); }
+.dropzone {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 32px;
+    overflow: hidden;
+    border: 2px dashed var(--border-strong);
+    border-radius: var(--radius-xl);
+    background: var(--glass-bg);
+    cursor: pointer;
+    transition: border-color 300ms, background 300ms, box-shadow 300ms, transform 300ms;
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+}
+.dropzone::before {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 50%, rgba(59, 130, 246, 0.08) 0%, transparent 70%);
+    content: '';
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 300ms;
+}
+.dropzone:hover,
+.dropzone.dragging {
+    transform: translateY(-2px);
+    border-color: var(--accent-primary);
+    background: var(--bg-surface-2);
+    box-shadow: 0 0 40px var(--accent-glow), inset 0 0 40px rgba(59, 130, 246, 0.05);
+}
+.dropzone:hover::before,
+.dropzone.dragging::before { opacity: 1; }
+.dropzone-icon {
+    position: relative;
+    display: grid;
+    width: 80px;
+    height: 80px;
+    margin-bottom: 20px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--accent-gradient);
+    box-shadow: 0 8px 32px var(--accent-glow);
+    color: #fff;
+    font-size: 32px;
+    animation: float 3s ease-in-out infinite;
+}
+.dropzone-title {
+    position: relative;
+    color: var(--text-primary);
+    font-size: 20px;
+    font-weight: 700;
+}
+.dropzone-subtitle {
+    position: relative;
+    margin: 6px 0 20px;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+.dropzone-formats { position: relative; display: flex; gap: 8px; }
+.dropzone-file {
+    position: relative;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 400px;
+    margin-top: 20px;
+    padding: 14px 20px;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-2);
+    cursor: default;
+}
+.dropzone-file > i { color: var(--success); font-size: 24px; }
+.dropzone-file-info { flex: 1; min-width: 0; text-align: left; }
+.dropzone-file strong,
+.dropzone-file-info > span { display: block; overflow-wrap: anywhere; }
+.dropzone-file strong { color: var(--text-primary); font-size: 13px; }
+.dropzone-file-info > span { color: var(--text-tertiary); font-size: 11px; }
+.dropzone-remove {
+    padding: 6px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: background 150ms, color 150ms;
+}
+.dropzone-remove:hover { background: var(--danger-bg); color: var(--danger); }
+.upload-actions { display: flex; justify-content: center; gap: 8px; margin-top: 24px; }
+.excel-help {
+    margin-top: 32px;
+    padding: 20px 24px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface-1);
+}
+.excel-help-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 700;
+}
+.excel-help-header i { color: var(--info); }
+.excel-help-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
+.excel-help-grid > div > strong {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--accent-primary);
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+.excel-help-grid p { margin: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+@media (max-width: 600px) {
+    .dropzone { padding: 40px 16px; }
+    .excel-help { padding: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .dropzone-icon { animation: none; }
+}
+</style>
+
+<script>
+(function () {
+    var dropzone = document.getElementById('dropzone');
+    var fileInput = document.getElementById('file-input');
+    var filePreview = document.getElementById('file-preview');
+    var fileName = document.getElementById('file-name');
+    var fileSize = document.getElementById('file-size');
+    var submitButton = document.getElementById('submit-btn');
+
+    function formatSize(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function showFile(file) {
+        var extension = file.name.split('.').pop().toLowerCase();
+        if (['xlsx', 'xlsm'].indexOf(extension) < 0) {
+            window.alert('Solo se aceptan archivos .xlsx o .xlsm');
+            fileInput.value = '';
+            filePreview.style.display = 'none';
+            submitButton.disabled = true;
+            return;
+        }
+        fileName.textContent = file.name;
+        fileSize.textContent = formatSize(file.size);
+        filePreview.style.display = 'flex';
+        submitButton.disabled = false;
+    }
+
+    window.clearFile = function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        fileInput.value = '';
+        filePreview.style.display = 'none';
+        submitButton.disabled = true;
+    };
+
+    ['dragenter', 'dragover'].forEach(function (eventName) {
+        dropzone.addEventListener(eventName, function (event) {
+            event.preventDefault();
+            dropzone.classList.add('dragging');
+        });
+    });
+    ['dragleave', 'drop'].forEach(function (eventName) {
+        dropzone.addEventListener(eventName, function (event) {
+            event.preventDefault();
+            dropzone.classList.remove('dragging');
+        });
+    });
+    dropzone.addEventListener('drop', function (event) {
+        if (!event.dataTransfer.files.length) return;
+        fileInput.files = event.dataTransfer.files;
+        showFile(event.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', function () {
+        if (fileInput.files.length) showFile(fileInput.files[0]);
+    });
+})();
+</script>
+{% endblock %}

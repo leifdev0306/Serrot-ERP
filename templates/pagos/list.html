@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Pagos pendientes · SERROT{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Pagos pendientes</h1><a href="{% url 'pago_nuevo' %}" class="btn-primary-custom">Nuevo pago</a></div>
+<table class="table-contrast"><thead><tr><th>Contenedor</th><th>Tipo</th><th>Monto</th><th>Vencimiento</th></tr></thead>
+<tbody>{% for pago in page_obj %}<tr><td>{{ pago.contenedor.numero_contenedor|default:"Orden" }}</td><td>{{ pago.get_tipo_display }}</td><td>${{ pago.monto_usd }}</td><td>{{ pago.fecha_vencimiento|default:"—" }}</td></tr>
+{% empty %}<tr><td colspan="4">Sin pagos pendientes.</td></tr>{% endfor %}</tbody></table>
+{% include '_partials/pagination.html' with page=page_obj extra_qs=extra_qs %}
+{% endblock %}

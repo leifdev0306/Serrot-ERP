@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}Manifiestos · SERROT{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Manifiestos</h1></div>
+<p class="muted">Contenedores arribados pendientes de registrar manifiesto.</p>
+<table class="table-contrast">
+    <thead><tr><th>Contenedor</th><th>Proveedor</th><th>ETA</th><th>Manifiesto</th><th></th></tr></thead>
+    <tbody>{% for c in page_obj %}
+    <tr><td>{{ c.numero_contenedor }}</td><td>{{ c.proveedor.nombre }}</td><td>{{ c.eta_actual|date:"d M Y" }}</td>
+        <td>{{ c.numero_manifiesto|default:"Pendiente" }}</td><td>
+        {% if not c.numero_manifiesto %}<form method="post" action="{% url 'manifiesto_registrar' c.id %}" class="d-flex gap-2">
+            {% csrf_token %}
+            <div class="field-enhanced manifest-field">
+                <label class="visually-hidden" for="manifest-{{ c.id }}">Número de manifiesto</label>
+                <input id="manifest-{{ c.id }}" class="custom-input" name="numero_manifiesto" required>
+            </div>
+            <button type="submit" class="btn-primary-custom">Registrar</button>
+        </form>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="5">Sin manifiestos pendientes.</td></tr>{% endfor %}</tbody>
+</table>
+{% include '_partials/pagination.html' with page=page_obj extra_qs=extra_qs %}
+<style>
+.manifest-field { flex: 1; min-width: 120px; margin-bottom: 0; }
+.manifest-field input { min-width: 0; }
+</style>
+{% endblock %}

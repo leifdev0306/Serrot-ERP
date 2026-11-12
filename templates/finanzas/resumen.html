@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% block title %}Finanzas · SERROT{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>Finanzas</h1>
+    <form method="get" class="field-enhanced period-filter">
+        <label class="visually-hidden" for="finance-period">Período</label>
+        <select name="periodo" id="finance-period" class="custom-input" onchange="this.form.submit()">
+        <option value="hoy" {% if periodo == 'hoy' %}selected{% endif %}>Hoy</option>
+        <option value="semana" {% if periodo == 'semana' %}selected{% endif %}>Semana</option>
+        <option value="mes" {% if periodo == 'mes' %}selected{% endif %}>Mes</option>
+        <option value="trimestre" {% if periodo == 'trimestre' %}selected{% endif %}>Trimestre</option>
+        <option value="año" {% if periodo == 'año' %}selected{% endif %}>Año</option>
+        </select>
+    </form>
+</div>
+<p class="muted">{{ desde|date:"d M Y" }} → {{ hasta|date:"d M Y" }}</p>
+<div class="kpi-grid">
+    <div class="kpi-card"><div class="kpi-label">Compras</div><div class="kpi-value">${{ compras|floatformat:0 }}</div></div>
+    <div class="kpi-card success"><div class="kpi-label">Ingresos devengados</div><div class="kpi-value">${{ ingresos_devengados|floatformat:0 }}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Utilidad</div><div class="kpi-value">${{ utilidad|floatformat:0 }}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Caja actual</div><div class="kpi-value">${{ caja_total|floatformat:0 }}</div></div>
+</div>
+<div class="row-2">
+    <section class="dash-section">
+        <h2>Ingresos y cobros</h2>
+        <table class="table-contrast">
+            <tr><td>Devengado</td><td>${{ ingresos_devengados|floatformat:2 }}</td></tr>
+            <tr><td>Cobrado</td><td>${{ cobros|floatformat:2 }}</td></tr>
+            <tr><td>Brecha</td><td>${{ brecha|floatformat:2 }}</td></tr>
+        </table>
+        <h2>¿En qué está el dinero?</h2>
+        <p>En tránsito: ${{ en_transito|floatformat:2 }}</p>
+        <p>En aduana: ${{ en_aduana|floatformat:2 }}</p>
+        <p>Por cobrar: ${{ por_cobrar|floatformat:2 }}</p>
+    </section>
+    <section class="dash-section">
+        <h2>Tendencia de pagos</h2><canvas id="chart-tendencia"></canvas>
+        <h2>Top proveedores</h2>
+        {% for proveedor in top_proveedores %}<p>{{ proveedor.nombre }} — ${{ proveedor.total|floatformat:2 }}</p>{% empty %}
+        <p class="muted">Sin datos en el período.</p>{% endfor %}
+    </section>
+</div>
+{{ tendencia|json_script:"tendencia-data" }}
+<style>
+.period-filter { width: 180px; margin-bottom: 0; }
+@media (max-width: 768px) { .period-filter { width: 100%; } }
+</style>
+{% endblock %}
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+const trend = JSON.parse(document.getElementById('tendencia-data').textContent);
+new Chart(document.getElementById('chart-tendencia'), {
+    type: 'line', data: {labels: trend.map(item => item.mes),
+        datasets: [{label: 'Pagado USD', data: trend.map(item => item.valor), borderColor: '#3b82f6'}]},
+    options: {responsive: true, scales: {y: {beginAtZero: true}}}
+});
+</script>
+{% endblock %}

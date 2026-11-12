@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% block title %}Nueva orden · SERROT{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1><i class="fa-solid fa-file-invoice" style="color:var(--accent-primary);"></i> Nueva orden</h1>
+        <p class="muted">Registra una nueva orden de importación.</p>
+    </div>
+    <a href="{% url 'ordenes_list' %}" class="btn-mini">
+        <i class="fa-solid fa-arrow-left"></i> Volver
+    </a>
+</div>
+
+<form method="post" class="dash-section" style="max-width:560px;">
+    {% csrf_token %}
+    <div class="field-enhanced">
+        <label for="orden-numero">Número de orden <span class="required">*</span></label>
+        <div class="input-with-icon">
+            <i class="fa-solid fa-hashtag"></i>
+            <input type="text" name="numero" id="orden-numero" class="custom-input"
+                   placeholder="Ej: 17812" required autofocus>
+        </div>
+    </div>
+
+    <div class="field-enhanced">
+        <label for="orden-tipo">Tipo</label>
+        <select name="tipo" id="orden-tipo" class="custom-input">
+            <option value="BRASIL">Brasil</option>
+            <option value="EXTERNA">Externa</option>
+        </select>
+    </div>
+
+    <div class="field-enhanced">
+        <label for="orden-proveedor">Proveedor <span class="required">*</span></label>
+        <select name="proveedor_id" id="orden-proveedor" class="custom-input" required>
+            {% for proveedor in proveedores %}
+            <option value="{{ proveedor.id }}">{{ proveedor.nombre }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="field-enhanced">
+        <label for="orden-fecha">Fecha</label>
+        <div class="input-with-icon">
+            <i class="fa-solid fa-calendar-day"></i>
+            <input type="date" name="fecha" id="orden-fecha" class="custom-input"
+                   value="{% now 'Y-m-d' %}">
+        </div>
+    </div>
+
+    <div class="field-enhanced">
+        <label for="orden-notas">Notas</label>
+        <textarea name="notas" id="orden-notas" class="custom-input" rows="3"
+                  placeholder="Información adicional (opcional)"></textarea>
+    </div>
+
+    <div class="d-flex gap-2 mt-4">
+        <a href="{% url 'ordenes_list' %}" class="btn-mini">Cancelar</a>
+        <button type="submit" class="btn-primary-custom">
+            <i class="fa-solid fa-check"></i> Crear orden
+        </button>
+    </div>
+</form>
+{% endblock %}

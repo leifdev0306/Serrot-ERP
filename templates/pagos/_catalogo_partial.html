@@ -1,0 +1,154 @@
+{% load humanize %}
+<div id="catalog-results" data-total="{{ total_resultados }}" data-modo="{{ modo }}">
+    <div class="catalog-counter">
+        <span>
+            <i class="fa-solid fa-box" style="color:var(--accent-primary);margin-right:4px;"></i>
+            <strong>{{ total_resultados }}</strong>
+            resultado{{ total_resultados|pluralize }}
+            {% if search %}para "<strong>{{ search }}</strong>"{% endif %}
+        </span>
+        <span class="cat-counter-hint">
+            <i class="fa-solid fa-lightbulb"></i> Enter para asignar
+        </span>
+    </div>
+
+    {% if page_obj %}
+    <div class="catalog-list">
+        {% for c in page_obj %}
+        <article class="cat-item"
+                 data-tipo="contenedor"
+                 data-id="{{ c.id }}"
+                 data-label="{{ c.numero_contenedor }}"
+                 data-max="{{ c.disponible_modo }}"
+                 data-pend-dep="{{ c.pendiente_deposito }}"
+                 data-pend-sal="{{ c.pendiente_saldo }}"
+                 data-pend-total="{{ c.pendiente_total }}"
+                 data-estado="{{ c.estado }}"
+                 data-eta="{{ c.eta_actual|date:'Y-m-d'|default:'' }}">
+            <div class="cat-main">
+                <div class="cat-title-row">
+                    <strong>{{ c.numero_contenedor }}</strong>
+                    <div class="cat-badges-row">
+                        {% if c.estado == 'DETENIDO' %}
+                        <span class="badge-detenido">Detenido</span>
+                        {% elif c.estado == 'TRANSITO' %}
+                        <span class="badge-transito">Tránsito</span>
+                        {% elif c.estado == 'ARRIBADO' %}
+                        <span class="badge-arribado">Arribado</span>
+                        {% elif c.estado == 'MANIFESTADO' %}
+                        <span class="badge-manifestado">Manifiesto</span>
+                        {% elif c.estado == 'NACIONALIZADO' %}
+                        <span class="badge-nacionalizado">Nacional</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <p class="cat-meta">
+                    <strong>{{ c.orden.numero }}</strong> · {{ c.proveedor.nombre }}
+                    {% if c.eta_actual %} · ETA {{ c.eta_actual|date:"d M" }}{% endif %}
+                </p>
+                <div class="cat-pendientes">
+                    {% if modo == 'DEPOSITO' %}
+                    <span class="cat-pend-pill dep">
+                        Depósito pend.
+                        <strong>${{ c.pendiente_deposito|floatformat:2|intcomma }}</strong>
+                    </span>
+                    {% elif modo == 'SALDO' %}
+                    <span class="cat-pend-pill sal">
+                        Saldo pend.
+                        <strong>${{ c.pendiente_saldo|floatformat:2|intcomma }}</strong>
+                    </span>
+                    {% elif modo == 'GASTO_EXTRA' %}
+                    <span class="cat-pend-pill warning">
+                        <i class="fa-solid fa-infinity"></i> Sin tope
+                    </span>
+                    {% else %}
+                    <span class="cat-pend-pill total">
+                        Total pend.
+                        <strong>${{ c.pendiente_total|floatformat:2|intcomma }}</strong>
+                    </span>
+                    {% if c.pendiente_deposito > 0 %}
+                    <span class="cat-pend-pill dep">
+                        Dep. <strong>${{ c.pendiente_deposito|floatformat:2|intcomma }}</strong>
+                    </span>
+                    {% endif %}
+                    {% if c.pendiente_saldo > 0 %}
+                    <span class="cat-pend-pill sal">
+                        Saldo <strong>${{ c.pendiente_saldo|floatformat:2|intcomma }}</strong>
+                    </span>
+                    {% endif %}
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="cat-action">
+                <div class="cat-add">
+                    <div class="cat-amount-wrap">
+                        <input type="number" class="cat-amount" step="0.01" min="0.01"
+                               max="{{ c.disponible_modo }}" placeholder="0.00"
+                               aria-label="Monto para {{ c.numero_contenedor }}"
+                               onkeydown="if(event.key==='Enter'){event.preventDefault();onAddClick(this.closest('.cat-item').querySelector('.cat-add-btn'))}">
+                    </div>
+                    <button type="button" class="cat-add-btn" onclick="onAddClick(this)"
+                            title="Asignar" aria-label="Asignar pago a {{ c.numero_contenedor }}">
+                        <i class="fa-solid fa-plus"></i>
+                    </button>
+                </div>
+                <div class="cat-selected-info" style="display:none;">
+                    <span class="cat-selected-amt">$0.00</span>
+                    <button type="button" class="cat-remove-btn"
+                            onclick="onRemoveFromCatalog(this)" title="Quitar"
+                            aria-label="Quitar {{ c.numero_contenedor }}">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <nav class="cat-pagination" aria-label="Paginación del catálogo">
+        <button type="button" class="cat-page-btn"
+                {% if not page_obj.has_previous %}disabled{% endif %}
+                onclick="cargarCatalogo({page: {{ page_obj.number|add:'-1' }}})"
+                aria-label="Página anterior">
+            <i class="fa-solid fa-chevron-left"></i>
+        </button>
+        {% for number in page_obj.paginator.page_range %}
+            {% if number == page_obj.number %}
+            <span class="cat-page-btn active" aria-current="page">{{ number }}</span>
+            {% elif number > page_obj.number|add:'-3' and number < page_obj.number|add:'3' %}
+            <button type="button" class="cat-page-btn"
+                    onclick="cargarCatalogo({page: {{ number }}})">{{ number }}</button>
+            {% endif %}
+        {% endfor %}
+        <button type="button" class="cat-page-btn"
+                {% if not page_obj.has_next %}disabled{% endif %}
+                onclick="cargarCatalogo({page: {{ page_obj.number|add:'1' }}})"
+                aria-label="Página siguiente">
+            <i class="fa-solid fa-chevron-right"></i>
+        </button>
+        <span class="cat-page-info">
+            {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}
+        </span>
+    </nav>
+    {% endif %}
+    {% else %}
+    <div class="data-empty catalog-empty">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <h5>Sin contenedores que coincidan</h5>
+        <p>
+            {% if search %}
+            No hay resultados para "{{ search }}" en modo {{ modo }}.
+            {% else %}
+            No hay contenedores con pendientes en este modo.
+            {% endif %}
+        </p>
+        {% if search %}
+        <button type="button" class="btn-mini" onclick="window.clearSearch()">
+            <i class="fa-solid fa-xmark"></i> Limpiar búsqueda
+        </button>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>

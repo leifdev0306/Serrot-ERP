@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% block title %}Logística · SERROT{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Logística</h1></div>
+<div class="kpi-grid">
+    <a class="kpi-card" href="?"><div class="kpi-label">Total</div><div class="kpi-value">{{ kpis.total }}</div></a>
+    <a class="kpi-card" href="?filtro=sin_swb"><div class="kpi-label">Sin SWB</div><div class="kpi-value">{{ kpis.sin_swb }}</div></a>
+    <a class="kpi-card" href="?filtro=sin_precinto"><div class="kpi-label">Sin precinto</div><div class="kpi-value">{{ kpis.sin_precinto }}</div></a>
+    <a class="kpi-card" href="?filtro=sin_manifiesto"><div class="kpi-label">Sin manifiesto</div><div class="kpi-value">{{ kpis.sin_manifiesto }}</div></a>
+</div>
+<form method="get" class="d-flex flex-wrap gap-2 mb-3">
+    {% if filtro_actual %}<input type="hidden" name="filtro" value="{{ filtro_actual }}">{% endif %}
+    <div class="field-enhanced logistics-filter-search">
+        <label class="visually-hidden" for="logistics-search">Buscar logística</label>
+        <input id="logistics-search" class="custom-input" name="q" value="{{ q }}"
+               placeholder="Buscar contenedor, BL o SWB">
+    </div>
+    <div class="field-enhanced logistics-filter-count">
+        <label class="visually-hidden" for="logistics-per-page">Filas por página</label>
+        <select id="logistics-per-page" name="per_page" class="custom-input" onchange="this.form.submit()">
+        <option value="25">25</option><option value="50">50</option><option value="100">100</option>
+        </select>
+    </div>
+    <button type="submit" class="btn-primary-custom logistics-filter-button">Buscar</button>
+</form>
+<form hidden id="csrf-token-form">{% csrf_token %}</form>
+<table class="table-contrast">
+    <thead><tr><th>Contenedor</th><th>Proveedor</th><th>Estado</th><th>SWB</th><th>Precinto</th><th>Manifiesto</th><th>ETA</th></tr></thead>
+    <tbody>
+    {% for c in page_obj %}
+    <tr id="row-{{ c.id }}">
+        <td>{{ c.numero_contenedor }}</td><td>{{ c.proveedor.nombre }}</td>
+        <td id="estado-{{ c.id }}">{{ c.get_estado_display }}</td>
+        <td><input class="inline-input" data-campo="swb" value="{{ c.swb }}" onblur="guardarInline({{ c.id }}, this)"></td>
+        <td><input class="inline-input" data-campo="precinto" value="{{ c.precinto }}" onblur="guardarInline({{ c.id }}, this)"></td>
+        <td><input class="inline-input" data-campo="numero_manifiesto" value="{{ c.numero_manifiesto }}" onblur="guardarInline({{ c.id }}, this)"></td>
+        <td>{{ c.eta_actual|date:"d M"|default:"—" }}</td>
+    </tr>
+    {% empty %}<tr><td colspan="7">Sin contenedores.</td></tr>{% endfor %}
+    </tbody>
+</table>
+{% include '_partials/pagination.html' with page=page_obj extra_qs=extra_qs %}
+<style>
+.inline-input { width:100%; padding:5px; border:1px dashed var(--border); background:transparent; color:var(--text); }
+.logistics-filter-search { flex:1; margin-bottom:0; }
+.logistics-filter-count { width:110px; margin-bottom:0; }
+.logistics-filter-button { align-self:flex-start; }
+@media (max-width:600px) {
+    .logistics-filter-search { min-width:100%; }
+    .logistics-filter-count { flex:1; width:auto; }
+}
+</style>
+{% endblock %}
+{% block extra_js %}
+<script>
+async function guardarInline(id, input) {
+    const body = {};
+    body[input.dataset.campo] = input.value;
+    const csrf = document.querySelector('[name=csrfmiddlewaretoken]');
+    try {
+        const response = await fetch(`/api/logistica/${id}/autosave/`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf ? csrf.value : ''},
+            body: JSON.stringify(body)
+        });
+        const result = await response.json();
+        if (!response.ok || !result.ok) throw new Error(result.error || 'No se pudo guardar.');
+        input.classList.add('saved');
+        document.getElementById(`estado-${id}`).textContent = result.data.estado;
+        setTimeout(() => input.classList.remove('saved'), 900);
+    } catch (error) {
+        alert(error.message);
+    }
+}
+</script>
+{% endblock %}

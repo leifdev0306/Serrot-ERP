@@ -1,0 +1,16 @@
+<aside class="sidebar">
+    <div class="brand"><i class="fa-solid fa-box"></i> <span>SERROT</span></div>
+    <nav>
+        <a href="{% url 'dashboard' %}"><i class="fa-solid fa-house"></i><span>Inicio</span></a>
+        <a href="{% url 'contenedores_lista' %}"><i class="fa-solid fa-box"></i><span>Contenedores</span></a>
+        <a href="{% url 'ordenes_list' %}"><i class="fa-solid fa-file-invoice"></i><span>Órdenes</span></a>
+        <a href="{% url 'pagos_pendientes' %}"><i class="fa-solid fa-money-bill-transfer"></i><span>Pagos</span></a>
+        <a href="{% url 'caja_lista' %}"><i class="fa-solid fa-vault"></i><span>Caja</span></a>
+        <a href="{% url 'creditos_list' %}"><i class="fa-solid fa-credit-card"></i><span>Créditos</span></a>
+        <a href="{% url 'finanzas_resumen' %}"><i class="fa-solid fa-chart-line"></i><span>Finanzas</span></a>
+        <a href="{% url 'logistica_inbox' %}"><i class="fa-solid fa-clipboard-check"></i><span>Logística</span></a>
+        <a href="{% url 'manifiestos_list' %}"><i class="fa-solid fa-file-contract"></i><span>Manifiestos</span></a>
+        <a href="{% url 'incidencias_list' %}"><i class="fa-solid fa-triangle-exclamation"></i><span>Incidencias</span></a>
+        <a href="{% url 'excel_importar' %}"><i class="fa-solid fa-file-excel"></i><span>Importar Excel</span></a>
+    </nav>
+</aside>
