@@ -27,6 +27,7 @@ class Pago(TimeStampedModel):
         ('EFECTIVO', 'Efectivo'),
         ('CREDITO', 'Crédito'),
         ('CHEQUE', 'Cheque'),
+        ('SALDO_FAVOR', 'Saldo a favor'),
     ]
 
     contenedor = models.ForeignKey(

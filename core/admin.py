@@ -4,7 +4,7 @@ from django.contrib import admin
 from core.models import (
     Cliente, Contenedor, Credito, CuentaEmpresa, Incidencia, MovimientoCaja,
     MovimientoCredito, Naviera, Orden, Pago, PagoAuditoria, PagoOrden,
-    PerfilUsuario, PrecioHistorial, Producto, Proveedor, TasaCambio,
+    PerfilUsuario, PrecioHistorial, Producto, Proveedor, SaldoAFavor, TasaCambio,
 )
 
 
@@ -75,6 +75,23 @@ class PagoAdmin(admin.ModelAdmin):
 class PagoAuditoriaAdmin(admin.ModelAdmin):
     list_display = ('pago_id', 'accion', 'usuario', 'fecha_creacion')
     list_filter = ('accion',)
+
+
+@admin.register(SaldoAFavor)
+class SaldoAFavorAdmin(admin.ModelAdmin):
+    list_display = ('tipo', 'monto', 'proveedor', 'pago_origen', 'creado_por', 'fecha_creacion')
+    list_filter = ('tipo', 'proveedor')
+    search_fields = ('notas', 'creado_por', 'pago_origen__contenedor__numero_contenedor')
+    readonly_fields = (
+        'tipo', 'monto', 'proveedor', 'pago_origen', 'notas',
+        'creado_por', 'fecha_creacion', 'fecha_actualizacion',
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 admin.site.register([

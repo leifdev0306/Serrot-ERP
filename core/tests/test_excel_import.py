@@ -119,6 +119,13 @@ class ExcelImportTest(TestCase):
         self.assertEqual(contenedor.valor_factura_usd, Decimal('29406.70'))
         self.assertEqual(contenedor.datos_excel['fact_act_status'], 'Ok')
         self.assertEqual(contenedor.datos_excel['orden_full'], '18052-01')
+        self.assertEqual(contenedor.formato_cajas, '10 x 1 kg')
+        self.assertEqual(contenedor.cantidad_cajas, 100)
+        self.assertEqual(contenedor.peso, Decimal('1000.00'))
+        self.assertEqual(contenedor.fact_act, 'Ok')
+        self.assertEqual(contenedor.deposito_a_pagar, Decimal('9500.00'))
+        self.assertEqual(contenedor.pagado_excel, Decimal('9500.00'))
+        self.assertEqual(contenedor.pago_liquidar, Decimal('19906.70'))
 
         historico = Pago.objects.get(contenedor=contenedor, estado='PAGADO')
         pendiente = Pago.objects.get(contenedor=contenedor, estado='PENDIENTE')
@@ -128,6 +135,23 @@ class ExcelImportTest(TestCase):
         output = StringIO()
         call_command('check_consistency', stdout=output)
         self.assertIn('Todas las invariantes OK', output.getvalue())
+
+    def test_reimport_omits_manually_edited_container_without_overwriting_fields(self):
+        first_eta = date.today() + timedelta(days=12)
+        importar_excel(build_lamex_workbook(first_eta), usuario='tester')
+        contenedor = Contenedor.objects.get(numero_contenedor='CGMU5367769')
+        contenedor.editado_manualmente = True
+        contenedor.peso = Decimal('1234.50')
+        contenedor.save(update_fields=['editado_manualmente', 'peso'])
+
+        second_eta = first_eta + timedelta(days=3)
+        result = importar_excel(build_lamex_workbook(second_eta), usuario='tester')
+
+        contenedor.refresh_from_db()
+        self.assertEqual(result.omitidos, 2)
+        self.assertTrue(any('editado manualmente' in error for error in result.errores))
+        self.assertEqual(contenedor.eta_actual, first_eta)
+        self.assertEqual(contenedor.peso, Decimal('1234.50'))
 
     def test_falla_si_no_hay_headers_reconocibles_suficientes(self):
         workbook = Workbook()

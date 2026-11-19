@@ -9,10 +9,14 @@ from core.models import CuentaEmpresa, MovimientoCaja, Pago
 def registrar_movimiento_pago(pago: Pago, cuenta: CuentaEmpresa | None = None) -> MovimientoCaja | None:
     """
     Sincroniza la caja para un Pago.
-    - PAGADO no-crédito no-histórico → crea/actualiza EGRESO
+    - PAGADO no-crédito no-saldo-favor no-histórico → crea/actualiza EGRESO
     - PENDIENTE, crédito o histórico → no-op
     """
-    if pago.estado != 'PAGADO' or pago.metodo == 'CREDITO' or pago.es_historico:
+    if (
+        pago.estado != 'PAGADO'
+        or pago.metodo in ('CREDITO', 'SALDO_FAVOR')
+        or pago.es_historico
+    ):
         # Asegurar que NO exista movimiento previo
         MovimientoCaja.objects.filter(pago=pago).delete()
         return None

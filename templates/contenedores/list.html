@@ -7,13 +7,39 @@
 </div>
 
 <div class="filter-bar">
-    <a href="?" class="filter-chip {% if not estado_actual %}active{% endif %}">Todos</a>
-    <a href="?estado=TRANSITO" class="filter-chip {% if estado_actual == 'TRANSITO' %}active{% endif %}">En tránsito</a>
-    <a href="?estado=ARRIBADO" class="filter-chip {% if estado_actual == 'ARRIBADO' %}active{% endif %}">Arribados</a>
-    <a href="?estado=MANIFESTADO" class="filter-chip {% if estado_actual == 'MANIFESTADO' %}active{% endif %}">Manifestados</a>
-    <a href="?estado=NACIONALIZADO" class="filter-chip {% if estado_actual == 'NACIONALIZADO' %}active{% endif %}">Nacionalizados</a>
-    <a href="?estado=CERRADO" class="filter-chip {% if estado_actual == 'CERRADO' %}active{% endif %}">Cerrados</a>
-    <a href="?estado=DETENIDO" class="filter-chip danger {% if estado_actual == 'DETENIDO' %}active{% endif %}">Detenidos</a>
+    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}" class="premium-filter {% if not estado_actual %}active{% endif %}">
+        <i class="fa-solid fa-list"></i> Todos <span class="count-badge">{{ total_todos }}</span>
+    </a>
+    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}estado=TRANSITO" class="premium-filter {% if estado_actual == 'TRANSITO' %}active{% endif %}">
+        <i class="fa-solid fa-ship"></i> En tránsito <span class="count-badge">{{ total_transito }}</span>
+    </a>
+    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}estado=ARRIBADO" class="premium-filter {% if estado_actual == 'ARRIBADO' %}active{% endif %}">
+        <i class="fa-solid fa-anchor"></i> Arribados <span class="count-badge">{{ total_arribado }}</span>
+    </a>
+    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}estado=MANIFESTADO" class="premium-filter {% if estado_actual == 'MANIFESTADO' %}active{% endif %}">
+        <i class="fa-solid fa-file-lines"></i> Manifestados <span class="count-badge">{{ total_manifestado }}</span>
+    </a>
+    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}estado=NACIONALIZADO" class="premium-filter {% if estado_actual == 'NACIONALIZADO' %}active{% endif %}">
+        <i class="fa-solid fa-clipboard-check"></i> Nacionalizados <span class="count-badge">{{ total_nacionalizado }}</span>
+    </a>
+    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}estado=CERRADO" class="premium-filter {% if estado_actual == 'CERRADO' %}active{% endif %}">
+        <i class="fa-solid fa-circle-check"></i> Cerrados <span class="count-badge">{{ total_cerrado }}</span>
+    </a>
+    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}estado=DETENIDO" class="premium-filter danger {% if estado_actual == 'DETENIDO' %}active{% endif %}">
+        <i class="fa-solid fa-triangle-exclamation"></i> Detenidos <span class="count-badge">{{ total_detenido }}</span>
+    </a>
+    <form method="get" class="field-enhanced provider-filter">
+        {% if estado_actual %}<input type="hidden" name="estado" value="{{ estado_actual }}">{% endif %}
+        {% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
+        {% if request.GET.pago %}<input type="hidden" name="pago" value="{{ request.GET.pago }}">{% endif %}
+        <label class="visually-hidden" for="containers-provider">Filtrar por proveedor</label>
+        <select id="containers-provider" name="proveedor" class="custom-input" onchange="this.form.submit()">
+            <option value="">Todos los proveedores</option>
+            {% for proveedor in proveedores %}
+            <option value="{{ proveedor.pk }}" {% if proveedor_actual == proveedor.pk|stringformat:"s" %}selected{% endif %}>{{ proveedor.nombre }}</option>
+            {% endfor %}
+        </select>
+    </form>
 </div>
 
 <table class="table-contrast">
@@ -54,4 +80,8 @@
 </table>
 
 {% include '_partials/pagination.html' with page=page_obj extra_qs=extra_qs %}
+<style>
+.provider-filter { width:240px; margin:0; }
+@media (max-width:640px) { .provider-filter { width:100%; } }
+</style>
 {% endblock %}

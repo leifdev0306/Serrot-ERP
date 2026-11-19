@@ -28,6 +28,11 @@ urlpatterns = [
     path('pagos/nuevo/', views.nuevo_pago, name='pago_nuevo'),
     path('pagos/catalogo/', views.pago_catalogo_partial, name='pago_catalogo_partial'),
     path('logistica/', logistica.inbox_logistica, name='logistica_inbox'),
+    path(
+        'logistica/<int:pk>/edit-full/',
+        logistica.logistica_edit_full,
+        name='logistica_edit_full',
+    ),
     path('manifiestos/', manifiestos.manifiestos_list, name='manifiestos_list'),
     path('manifiestos/<int:pk>/registrar/', manifiestos.registrar_manifiesto, name='manifiesto_registrar'),
     path('incidencias/', incidencias.incidencias_list, name='incidencias_list'),
@@ -45,6 +50,11 @@ urlpatterns = [
     path('export/pagos.xlsx', exports_views.export_pagos_excel, name='export_pagos'),
     path('export/pago/<int:pk>.pdf', exports_views.export_pago_pdf, name='export_pago_pdf'),
     path('export/finanzas.pdf', exports_views.export_reporte_financiero_pdf, name='export_finanzas_pdf'),
+    path(
+        'export/facturas-bulk/',
+        exports_views.exportar_facturas_bulk,
+        name='export_facturas_bulk',
+    ),
     path('api/search/', views.command_palette_search, name='api_search'),
     path('api/notificaciones/', views.notificaciones, name='api_notificaciones'),
     path('api/logistica/<int:pk>/autosave/', views.logistica_autosave, name='api_logistica_autosave'),

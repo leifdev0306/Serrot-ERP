@@ -1,0 +1,33 @@
+<section class="factura">
+    <div class="header">
+        <h1>SERROT ERP</h1>
+        <div style="text-align:right;">
+            <p><strong>Factura de Contenedor</strong></p>
+            <p>Fecha: {% now "d/m/Y" %}</p>
+        </div>
+    </div>
+    <div class="info-box">
+        <div>
+            <p><strong>Cliente:</strong> {{ c.cliente_final.nombre|default:"No asignado" }}</p>
+            <p><strong>Contenedor:</strong> {{ c.numero_contenedor }}</p>
+            <p><strong>Naviera:</strong> {{ c.naviera.nombre|default:"S/N" }}</p>
+        </div>
+        <div>
+            <p><strong>Producto:</strong> {{ c.producto.nombre }}</p>
+            <p><strong>Proveedor:</strong> {{ c.proveedor.nombre }}</p>
+            <p><strong>ETA:</strong> {{ c.eta_actual|date:"d/m/Y"|default:"—" }}</p>
+        </div>
+    </div>
+    <table>
+        <thead><tr><th>Descripción</th><th>Cantidad cajas</th><th>Peso</th><th style="text-align:right;">Total USD</th></tr></thead>
+        <tbody>
+            <tr>
+                <td>{{ c.producto.nombre }} ({{ c.formato_cajas|default:"N/A" }})</td>
+                <td>{{ c.cantidad_cajas|default:"—" }}</td>
+                <td>{{ c.peso|default:"—" }} kg</td>
+                <td style="text-align:right;">${{ c.precio_venta_usd|floatformat:2 }}</td>
+            </tr>
+        </tbody>
+    </table>
+    <div class="total">Total a pagar: ${{ c.precio_venta_usd|floatformat:2 }}</div>
+</section>

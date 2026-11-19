@@ -31,6 +31,28 @@ class Contenedor(SoftDeleteModel):
     swb = models.CharField(max_length=60, blank=True)
     precinto = models.CharField(max_length=60, blank=True)
     numero_manifiesto = models.CharField(max_length=60, blank=True)
+    documentos_completos = models.BooleanField(
+        default=False, db_index=True, help_text='¿Están todos los documentos?',
+    )
+    documentos_faltantes_nota = models.TextField(
+        blank=True, help_text='Especificar qué documento falta',
+    )
+
+    # Datos de la foto del Excel
+    formato_cajas = models.CharField(max_length=100, blank=True)
+    cantidad_cajas = models.IntegerField(null=True, blank=True)
+    peso = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    fact_act = models.CharField(max_length=50, blank=True)
+    deposito_a_pagar = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    pagado_excel = models.DecimalField(
+        max_digits=14, decimal_places=2, default=0,
+        help_text='Valor pagado histórico de la foto',
+    )
+    pago_liquidar = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    editado_manualmente = models.BooleanField(
+        default=False,
+        help_text='Si es True, el Excel no sobrescribirá este contenedor',
+    )
 
     # Fechas
     fecha_zarpe = models.DateField(null=True, blank=True)

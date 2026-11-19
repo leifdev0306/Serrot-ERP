@@ -2,6 +2,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import urlencode
@@ -14,6 +15,22 @@ from core.models import Orden, Proveedor
 def ordenes_list(request):
     qs = Orden.objects.select_related('proveedor').order_by('-fecha', '-id')
     estado = request.GET.get('estado', '')
+    proveedor_id = request.GET.get('proveedor', '').strip()
+    if proveedor_id:
+        if proveedor_id.isdigit() and len(proveedor_id) <= 19:
+            proveedor_pk = int(proveedor_id)
+            if 0 < proveedor_pk <= 9223372036854775807:
+                qs = qs.filter(proveedor_id=proveedor_pk)
+            else:
+                qs = qs.none()
+        else:
+            qs = qs.none()
+    filter_counts = qs.aggregate(
+        total_todas=Count('pk'),
+        total_abiertas=Count('pk', filter=Q(estado='ABIERTA')),
+        total_en_curso=Count('pk', filter=Q(estado='EN_CURSO')),
+        total_cerradas=Count('pk', filter=Q(estado='CERRADA')),
+    )
     if estado:
         qs = qs.filter(estado=estado)
     page_obj = Paginator(qs, 20).get_page(request.GET.get('page'))
@@ -23,6 +40,8 @@ def ordenes_list(request):
         'extra_qs': f'{extra_qs}&' if extra_qs else '',
         'estado_actual': estado,
         'proveedores': Proveedor.objects.filter(activo=True),
+        'proveedor_actual': proveedor_id,
+        **filter_counts,
     })
 
 

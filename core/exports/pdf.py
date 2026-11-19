@@ -25,3 +25,9 @@ def informe_pago_pdf(contenedor, movimientos):
 
 def reporte_financiero_pdf(context: dict):
     return _render_pdf('finanzas/reportes/pdf.html', context)
+
+
+def facturas_bulk_pdf(contenedores):
+    return _render_pdf('facturacion/facturas_bulk_pdf.html', {
+        'contenedores': contenedores,
+    })

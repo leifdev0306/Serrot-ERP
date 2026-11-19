@@ -7,14 +7,14 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from core.decorators import role_required
 from core.forms import ContenedorForm
-from core.models import Contenedor, Naviera, Orden, Pago, Producto
+from core.models import Contenedor, Naviera, Orden, Pago, Producto, Proveedor
 from core.services.tracking import actualizar_contenedor
 
 log = logging.getLogger(__name__)
@@ -24,12 +24,20 @@ log = logging.getLogger(__name__)
 def lista_contenedores(request):
     qs = Contenedor.objects.filter(archivado=False).select_related(
         'orden', 'orden__proveedor', 'naviera', 'producto', 'cliente_final',
-    ).order_by('-id')
+    ).order_by(F('eta_actual').asc(nulls_last=True), '-id')
     estado = request.GET.get('estado', '').strip()
-    if estado and estado in dict(Contenedor.ESTADOS):
-        qs = qs.filter(estado=estado)
     if request.GET.get('pago') == 'pendiente':
         qs = qs.filter(pago_completo=False)
+    proveedor_id = request.GET.get('proveedor', '').strip()
+    if proveedor_id:
+        if proveedor_id.isdigit() and len(proveedor_id) <= 19:
+            proveedor_pk = int(proveedor_id)
+            if 0 < proveedor_pk <= 9223372036854775807:
+                qs = qs.filter(proveedor_id=proveedor_pk)
+            else:
+                qs = qs.none()
+        else:
+            qs = qs.none()
     query = request.GET.get('q', '').strip()
     if query:
         qs = qs.filter(
@@ -37,6 +45,17 @@ def lista_contenedores(request):
             | Q(bl__icontains=query)
             | Q(swb__icontains=query)
         )
+    filter_counts = qs.aggregate(
+        total_todos=Count('pk'),
+        total_transito=Count('pk', filter=Q(estado='TRANSITO')),
+        total_arribado=Count('pk', filter=Q(estado='ARRIBADO')),
+        total_manifestado=Count('pk', filter=Q(estado='MANIFESTADO')),
+        total_nacionalizado=Count('pk', filter=Q(estado='NACIONALIZADO')),
+        total_cerrado=Count('pk', filter=Q(estado='CERRADO')),
+        total_detenido=Count('pk', filter=Q(estado='DETENIDO')),
+    )
+    if estado and estado in dict(Contenedor.ESTADOS):
+        qs = qs.filter(estado=estado)
     page_obj = Paginator(qs, 15).get_page(request.GET.get('page'))
     extra_qs = urlencode({key: value for key, value in request.GET.items() if key != 'page'})
     if extra_qs:
@@ -46,8 +65,11 @@ def lista_contenedores(request):
         'extra_qs': extra_qs,
         'estado_actual': estado,
         'navieras': Naviera.objects.filter(activa=True),
+        'proveedores': Proveedor.objects.filter(activo=True),
+        'proveedor_actual': proveedor_id,
         'ordenes': Orden.objects.order_by('-fecha')[:50],
         'productos': Producto.objects.filter(activo=True),
+        **filter_counts,
     })
 
 

@@ -11,7 +11,7 @@ from .productos import Producto
 from .clientes import Cliente
 from .ordenes import Orden
 from .tasas import TasaCambio
-from .creditos import Credito, MovimientoCredito
+from .creditos import Credito, MovimientoCredito, SaldoAFavor
 
 # Operación
 from .contenedores import Contenedor, PrecioHistorial, Incidencia
@@ -22,7 +22,7 @@ from .usuarios import PerfilUsuario
 __all__ = [
     'TimeStampedModel', 'SoftDeleteModel',
     'Proveedor', 'Naviera', 'Producto', 'Cliente', 'Orden',
-    'TasaCambio', 'Credito', 'MovimientoCredito',
+    'TasaCambio', 'Credito', 'MovimientoCredito', 'SaldoAFavor',
     'Contenedor', 'PrecioHistorial', 'Incidencia',
     'Pago', 'PagoOrden', 'PagoAuditoria',
     'CuentaEmpresa', 'MovimientoCaja', 'CierreCaja',

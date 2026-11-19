@@ -228,6 +228,24 @@
         updateCatalogRows();
     }
 
+    function usarSaldoFavor(monto) {
+        const cents = parseCents(monto);
+        if (cents === null || cents <= 0) {
+            showToast('error', 'No hay saldo a favor disponible.');
+            return;
+        }
+        state.budget = cents;
+        const method = document.getElementById('metodo-pago');
+        method.value = 'SALDO_FAVOR';
+        onMetodoChange();
+        updateTotals();
+        saveDraft();
+        showToast(
+            'success',
+            'Presupuesto establecido en ' + money(cents) + ' usando el saldo a favor.',
+        );
+    }
+
     function itemFromRow(row, amount) {
         const depositMaximum = parseCents(row.dataset.pendDep) ?? 0;
         const balanceMaximum = parseCents(row.dataset.pendSal) ?? 0;
@@ -483,6 +501,10 @@
             saveDraft();
         });
         document.getElementById('btn-confirm').addEventListener('click', openConfirmModal);
+        const useSaldoButton = document.getElementById('use-saldo-favor');
+        if (useSaldoButton) {
+            useSaldoButton.addEventListener('click', () => usarSaldoFavor(config.saldoFavor));
+        }
         document.getElementById('confirm-modal').addEventListener('click', event => {
             if (event.target.id === 'confirm-modal') closeConfirmModal();
         });
@@ -545,6 +567,7 @@
     window.onMetodoChange = onMetodoChange;
     window.closeConfirmModal = closeConfirmModal;
     window.clearSearch = clearSearch;
+    window.usarSaldoFavor = usarSaldoFavor;
 
     document.addEventListener('keydown', event => {
         if (event.key === '/' && !event.target.matches('input, textarea, select')) {

@@ -4,7 +4,7 @@ from decimal import Decimal, InvalidOperation
 from django import forms
 from django.db.models import Sum
 
-from core.models import Contenedor, Credito, Pago
+from core.models import Contenedor, Credito, Pago, SaldoAFavor
 
 
 CENT = Decimal('0.01')
@@ -25,6 +25,7 @@ class PagoCatalogoForm(forms.Form):
         ('EFECTIVO', 'Efectivo'),
         ('CREDITO', 'Crédito'),
         ('CHEQUE', 'Cheque'),
+        ('SALDO_FAVOR', 'Saldo a favor'),
     ]
 
     monto_presupuesto = forms.DecimalField(
@@ -159,9 +160,16 @@ class PagoCatalogoForm(forms.Form):
             except Credito.DoesNotExist:
                 raise forms.ValidationError('Crédito no encontrado o inactivo.')
             available = credit.monto_disponible()
+            monto_credito = max(budget, total)
+            if available < monto_credito:
+                raise forms.ValidationError(
+                    f'Crédito insuficiente. Disponible: ${available}, requerido: ${monto_credito}.'
+                )
+        elif data.get('metodo_pago') == 'SALDO_FAVOR':
+            available = SaldoAFavor.total_disponible()
             if available < total:
                 raise forms.ValidationError(
-                    f'Crédito insuficiente. Disponible: ${available}, requerido: ${total}.'
+                    f'Saldo a favor insuficiente. Disponible: ${available}, requerido: ${total}.'
                 )
 
         data['_asignaciones_parsed'] = assignments

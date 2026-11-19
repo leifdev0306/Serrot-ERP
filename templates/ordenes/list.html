@@ -3,13 +3,35 @@
 {% block content %}
 <div class="page-header"><h1>Órdenes</h1><a href="{% url 'orden_crear' %}" class="btn-primary-custom">Nueva orden</a></div>
 <div class="filter-bar">
-    <a href="{% url 'ordenes_list' %}" class="filter-chip">Todas</a>
-    <a href="?estado=ABIERTA" class="filter-chip">Abiertas</a>
-    <a href="?estado=EN_CURSO" class="filter-chip">En curso</a>
-    <a href="?estado=CERRADA" class="filter-chip">Cerradas</a>
+    <a href="{% url 'ordenes_list' %}{% if proveedor_actual %}?proveedor={{ proveedor_actual }}{% endif %}" class="premium-filter {% if not estado_actual %}active{% endif %}">
+        <i class="fa-solid fa-list"></i> Todas <span class="count-badge">{{ total_todas }}</span>
+    </a>
+    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}estado=ABIERTA" class="premium-filter {% if estado_actual == 'ABIERTA' %}active{% endif %}">
+        <i class="fa-solid fa-folder-open"></i> Abiertas <span class="count-badge">{{ total_abiertas }}</span>
+    </a>
+    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}estado=EN_CURSO" class="premium-filter {% if estado_actual == 'EN_CURSO' %}active{% endif %}">
+        <i class="fa-solid fa-spinner"></i> En curso <span class="count-badge">{{ total_en_curso }}</span>
+    </a>
+    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}estado=CERRADA" class="premium-filter {% if estado_actual == 'CERRADA' %}active{% endif %}">
+        <i class="fa-solid fa-circle-check"></i> Cerradas <span class="count-badge">{{ total_cerradas }}</span>
+    </a>
+    <form method="get" class="field-enhanced orders-provider-filter">
+        {% if estado_actual %}<input type="hidden" name="estado" value="{{ estado_actual }}">{% endif %}
+        <label class="visually-hidden" for="orders-provider">Filtrar por proveedor</label>
+        <select name="proveedor" id="orders-provider" class="custom-input" onchange="this.form.submit()">
+            <option value="">Todos los proveedores</option>
+            {% for proveedor in proveedores %}
+            <option value="{{ proveedor.pk }}" {% if proveedor_actual == proveedor.pk|stringformat:"s" %}selected{% endif %}>{{ proveedor.nombre }}</option>
+            {% endfor %}
+        </select>
+    </form>
 </div>
 <table class="table-contrast"><thead><tr><th>Número</th><th>Tipo</th><th>Proveedor</th><th>Fecha</th><th>Contenedores</th><th>Estado</th></tr></thead>
 <tbody>{% for o in page_obj %}<tr><td><a href="{% url 'orden_detalle' o.id %}">{{ o.numero }}</a></td><td>{{ o.get_tipo_display }}</td><td>{{ o.proveedor.nombre }}</td><td>{{ o.fecha }}</td><td>{{ o.total_contenedores }}</td><td>{{ o.get_estado_display }}</td></tr>
 {% empty %}<tr><td colspan="6">Sin órdenes.</td></tr>{% endfor %}</tbody></table>
 {% include '_partials/pagination.html' with page=page_obj extra_qs=extra_qs %}
+<style>
+.orders-provider-filter { width:240px; margin:0; }
+@media (max-width:640px) { .orders-provider-filter { width:100%; } }
+</style>
 {% endblock %}

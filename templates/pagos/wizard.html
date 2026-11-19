@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
+{% load humanize %}
 {% block title %}Nuevo pago · SERROT{% endblock %}
 
 {% block extra_css %}
@@ -14,6 +15,13 @@
 .pay-side { position:sticky; top:96px; display:flex; flex-direction:column; gap:16px; }
 .pay-card { position:relative; overflow:hidden; padding:20px; border:1px solid var(--glass-border); border-radius:16px; background:var(--glass-bg); box-shadow:var(--shadow-md); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur); }
 .pay-card::before { position:absolute; top:0; right:0; left:0; height:3px; background:var(--accent-gradient); content:''; opacity:.65; }
+.saldo-favor-card { border-color:var(--success); background:rgba(16,185,129,.05); }
+.saldo-favor-card::before { background:var(--success); }
+.saldo-favor-card .pay-card-title,.saldo-favor-card .pay-card-title i { color:var(--success); }
+.saldo-favor-summary { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.saldo-favor-amount { color:var(--success); font:800 22px 'JetBrains Mono',monospace; }
+.saldo-favor-caption { color:var(--text-secondary); font-size:11px; }
+.saldo-favor-use { border-color:var(--success); color:var(--success); white-space:nowrap; }
 .pay-card-title { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; color:var(--text-secondary); font-size:10px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase; }
 .pay-card-title > span { display:inline-flex; align-items:center; gap:8px; }
 .pay-card-title i { color:var(--accent-primary); font-size:12px; }
@@ -294,6 +302,23 @@
             </div>
         </section>
 
+        {% if saldo_favor > 0 %}
+        <section class="pay-card saldo-favor-card">
+            <div class="pay-card-title">
+                <span><i class="fa-solid fa-piggy-bank"></i> Saldo a favor</span>
+            </div>
+            <div class="saldo-favor-summary">
+                <div>
+                    <div class="saldo-favor-amount">${{ saldo_favor|floatformat:2|intcomma }}</div>
+                    <div class="saldo-favor-caption">Disponible de pagos anteriores</div>
+                </div>
+                <button type="button" class="btn-mini saldo-favor-use" id="use-saldo-favor">
+                    <i class="fa-solid fa-arrow-down"></i> Usar
+                </button>
+            </div>
+        </section>
+        {% endif %}
+
         <section class="pay-card">
             <div class="pay-card-title"><span><i class="fa-solid fa-calculator"></i> Resumen</span></div>
             <div class="totals-grid">
@@ -421,7 +446,8 @@ window.SERROT_PAYMENT_CONFIG = {
     mode: "{{ modo|escapejs }}",
     search: "{{ search|escapejs }}",
     initialContainerId: "{{ initial_container_id|default_if_none:''|escapejs }}",
-    initialBudget: "{{ initial_budget|escapejs }}"
+    initialBudget: "{{ initial_budget|escapejs }}",
+    saldoFavor: "{{ saldo_favor|escapejs }}"
 };
 </script>
 <script src="{% static 'js/wizard_pago.js' %}"></script>

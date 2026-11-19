@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from core.exports import (
     exportar_contenedores, exportar_pagos,
-    informe_pago_pdf, reporte_financiero_pdf,
+    facturas_bulk_pdf, informe_pago_pdf, reporte_financiero_pdf,
 )
 from core.models import Contenedor, Pago
 
@@ -72,4 +72,28 @@ def export_reporte_financiero_pdf(request):
         return HttpResponse(str(exc), status=503)
     response = HttpResponse(output.getvalue(), content_type='application/pdf')
     response['Content-Disposition'] = f'inline; filename="finanzas_{today}.pdf"'
+    return response
+
+
+@login_required
+def exportar_facturas_bulk(request):
+    ids = request.GET.getlist('ids')
+    if not ids:
+        return HttpResponse('No seleccionó contenedores.', status=400)
+    if any(not value.isdigit() for value in ids):
+        return HttpResponse('Identificador de contenedor inválido.', status=400)
+
+    encontrados = Contenedor.objects.filter(
+        pk__in=ids, archivado=False,
+    ).select_related('cliente_final', 'producto', 'proveedor', 'naviera', 'orden')
+    por_id = {str(contenedor.pk): contenedor for contenedor in encontrados}
+    if len(por_id) != len(set(ids)):
+        return HttpResponse('Uno o más contenedores no existen.', status=404)
+    contenedores = [por_id[pk] for pk in dict.fromkeys(ids)]
+    try:
+        output = facturas_bulk_pdf(contenedores)
+    except RuntimeError as exc:
+        return HttpResponse(str(exc), status=503)
+    response = HttpResponse(output.getvalue(), content_type='application/pdf')
+    response['Content-Disposition'] = 'inline; filename="facturas_lote.pdf"'
     return response

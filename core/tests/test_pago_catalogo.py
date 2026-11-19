@@ -9,7 +9,7 @@ from django.test import TestCase
 from core.forms import PagoCatalogoForm
 from core.models import (
     Contenedor, Credito, MovimientoCredito, Naviera, Orden, Pago, PerfilUsuario,
-    Producto, Proveedor,
+    Producto, Proveedor, SaldoAFavor,
 )
 
 
@@ -115,6 +115,19 @@ class PagoCatalogoTest(TestCase):
         self.assertEqual(partial.context['total_resultados'], 21)
         self.assertEqual(len(partial.context['page_obj']), 1)
 
+    def test_available_favorable_balance_is_shown_in_payment_wizard(self):
+        SaldoAFavor.objects.create(
+            tipo='GENERADO',
+            monto=Decimal('125.50'),
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get('/pagos/nuevo/')
+
+        self.assertEqual(response.context['saldo_favor'], Decimal('125.50'))
+        self.assertContains(response, 'Saldo a favor')
+        self.assertContains(response, 'id="use-saldo-favor"')
+
     def test_auto_post_splits_between_deposit_and_balance_atomically(self):
         container = self.crear_contenedor()
         self.crear_pendiente(container, 'DEPOSITO', '20.00')
@@ -176,6 +189,73 @@ class PagoCatalogoTest(TestCase):
         credit.refresh_from_db()
         self.assertEqual(credit.monto_usado, Decimal('10.00'))
         self.assertEqual(MovimientoCredito.objects.filter(credito=credit, tipo='USO').count(), 1)
+
+    def test_budget_excess_creates_auditable_favorable_balance(self):
+        container = self.crear_contenedor()
+        self.crear_pendiente(container, 'DEPOSITO', '80.00')
+        self.client.force_login(self.user)
+
+        response = self.client.post('/pagos/nuevo/', self.form_data(
+            container,
+            '80.00',
+            budget='100.00',
+        ))
+
+        self.assertRedirects(response, '/pagos/')
+        balance = SaldoAFavor.objects.get(tipo='GENERADO')
+        self.assertEqual(balance.monto, Decimal('20.00'))
+        self.assertEqual(balance.pago_origen.contenedor, container)
+        self.assertEqual(balance.creado_por, self.user.username)
+        self.assertEqual(SaldoAFavor.total_disponible(), Decimal('20.00'))
+
+    def test_saldo_favor_is_consumed_once_without_cash_outflow(self):
+        container = self.crear_contenedor()
+        self.crear_pendiente(container, 'DEPOSITO', '80.00')
+        SaldoAFavor.objects.create(
+            tipo='GENERADO',
+            monto=Decimal('100.00'),
+            notas='Excedente inicial',
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.post('/pagos/nuevo/', self.form_data(
+            container,
+            '60.00',
+            budget='100.00',
+            metodo_pago='SALDO_FAVOR',
+        ))
+
+        self.assertRedirects(response, '/pagos/')
+        usage = SaldoAFavor.objects.get(tipo='USADO')
+        self.assertEqual(usage.monto, Decimal('60.00'))
+        self.assertEqual(usage.pago_origen.contenedor, container)
+        self.assertEqual(SaldoAFavor.total_disponible(), Decimal('40.00'))
+        payment = Pago.objects.get(contenedor=container, estado='PAGADO')
+        self.assertEqual(payment.metodo, 'SALDO_FAVOR')
+        self.assertFalse(payment.movimientos_caja.exists())
+
+    def test_credit_budget_draws_the_excess_that_becomes_favorable_balance(self):
+        container = self.crear_contenedor()
+        self.crear_pendiente(container, 'DEPOSITO', '80.00')
+        credit = Credito.objects.create(
+            proveedor=self.proveedor,
+            monto_otorgado=Decimal('100.00'),
+            fecha_apertura=date.today(),
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.post('/pagos/nuevo/', self.form_data(
+            container,
+            '80.00',
+            budget='100.00',
+            metodo_pago='CREDITO',
+            credito_id=credit.pk,
+        ))
+
+        self.assertRedirects(response, '/pagos/')
+        credit.refresh_from_db()
+        self.assertEqual(credit.monto_usado, Decimal('100.00'))
+        self.assertEqual(SaldoAFavor.total_disponible(), Decimal('20.00'))
 
     def test_invalid_post_keeps_assignments_for_correction(self):
         container = self.crear_contenedor()

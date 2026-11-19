@@ -1,9 +1,61 @@
 {% extends 'base.html' %}
+{% load humanize %}
 {% block title %}Pagos pendientes · SERROT{% endblock %}
 {% block content %}
-<div class="page-header"><h1>Pagos pendientes</h1><a href="{% url 'pago_nuevo' %}" class="btn-primary-custom">Nuevo pago</a></div>
-<table class="table-contrast"><thead><tr><th>Contenedor</th><th>Tipo</th><th>Monto</th><th>Vencimiento</th></tr></thead>
-<tbody>{% for pago in page_obj %}<tr><td>{{ pago.contenedor.numero_contenedor|default:"Orden" }}</td><td>{{ pago.get_tipo_display }}</td><td>${{ pago.monto_usd }}</td><td>{{ pago.fecha_vencimiento|default:"—" }}</td></tr>
-{% empty %}<tr><td colspan="4">Sin pagos pendientes.</td></tr>{% endfor %}</tbody></table>
+<div class="page-header">
+    <h1><i class="fa-solid fa-money-bill-transfer" style="color:var(--accent-primary);"></i> Pagos pendientes</h1>
+    <a href="{% url 'pago_nuevo' %}" class="btn-primary-custom">Nuevo pago</a>
+</div>
+<div class="table-contrast-wrapper">
+    <table class="table-contrast">
+        <thead>
+            <tr>
+                <th>Contenedor / Orden</th><th>Proveedor</th><th>ETA / Vencimiento</th>
+                <th>Tipo</th><th>Monto</th><th>Estado global</th><th></th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for pago in page_obj %}
+            <tr>
+                <td>
+                    <strong class="num">{{ pago.contenedor.numero_contenedor|default:"—" }}</strong><br>
+                    <small class="muted">{{ pago.contenedor.orden.numero|default:"—" }}</small>
+                </td>
+                <td>
+                    {{ pago.contenedor.proveedor.nombre|default:"—" }}<br>
+                    <small class="muted">{{ pago.contenedor.naviera.nombre|default:"S/N" }}</small>
+                </td>
+                <td>
+                    {% if pago.fecha_vencimiento %}
+                    <span class="badge-{% if pago.fecha_vencimiento < today_date %}danger{% else %}info{% endif %}">
+                        Vence: {{ pago.fecha_vencimiento|date:"d M Y" }}
+                    </span>
+                    {% else %}
+                    ETA: {{ pago.contenedor.eta_actual|date:"d M Y"|default:"—" }}
+                    {% endif %}
+                </td>
+                <td><span class="badge-{% if pago.tipo == 'DEPOSITO' %}credit{% else %}warning{% endif %}">{{ pago.get_tipo_display }}</span></td>
+                <td><strong class="num text-warning">${{ pago.monto_usd|floatformat:2|intcomma }}</strong></td>
+                <td>
+                    {% if pago.contenedor.pago_completo %}
+                    <span class="badge-success">Contenedor pagado</span>
+                    {% elif pago.contenedor %}
+                    <span class="badge-warning">Saldo: ${{ pago.contenedor.saldo_pendiente|floatformat:2|intcomma }}</span>
+                    {% else %}—{% endif %}
+                </td>
+                <td style="text-align:right;">
+                    {% if pago.contenedor_id %}
+                    <a href="{% url 'pago_nuevo' %}?contenedor={{ pago.contenedor_id }}" class="btn-primary-custom" style="padding:6px 12px;font-size:11px;">
+                        <i class="fa-solid fa-money-check-dollar"></i> Pagar
+                    </a>
+                    {% endif %}
+                </td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="7">Sin pagos pendientes.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
 {% include '_partials/pagination.html' with page=page_obj extra_qs=extra_qs %}
 {% endblock %}

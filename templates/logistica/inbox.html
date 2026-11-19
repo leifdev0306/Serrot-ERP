@@ -1,76 +1,910 @@
 {% extends 'base.html' %}
-{% block title %}Logística · SERROT{% endblock %}
-{% block content %}
-<div class="page-header"><h1>Logística</h1></div>
-<div class="kpi-grid">
-    <a class="kpi-card" href="?"><div class="kpi-label">Total</div><div class="kpi-value">{{ kpis.total }}</div></a>
-    <a class="kpi-card" href="?filtro=sin_swb"><div class="kpi-label">Sin SWB</div><div class="kpi-value">{{ kpis.sin_swb }}</div></a>
-    <a class="kpi-card" href="?filtro=sin_precinto"><div class="kpi-label">Sin precinto</div><div class="kpi-value">{{ kpis.sin_precinto }}</div></a>
-    <a class="kpi-card" href="?filtro=sin_manifiesto"><div class="kpi-label">Sin manifiesto</div><div class="kpi-value">{{ kpis.sin_manifiesto }}</div></a>
-</div>
-<form method="get" class="d-flex flex-wrap gap-2 mb-3">
-    {% if filtro_actual %}<input type="hidden" name="filtro" value="{{ filtro_actual }}">{% endif %}
-    <div class="field-enhanced logistics-filter-search">
-        <label class="visually-hidden" for="logistics-search">Buscar logística</label>
-        <input id="logistics-search" class="custom-input" name="q" value="{{ q }}"
-               placeholder="Buscar contenedor, BL o SWB">
-    </div>
-    <div class="field-enhanced logistics-filter-count">
-        <label class="visually-hidden" for="logistics-per-page">Filas por página</label>
-        <select id="logistics-per-page" name="per_page" class="custom-input" onchange="this.form.submit()">
-        <option value="25">25</option><option value="50">50</option><option value="100">100</option>
-        </select>
-    </div>
-    <button type="submit" class="btn-primary-custom logistics-filter-button">Buscar</button>
-</form>
-<form hidden id="csrf-token-form">{% csrf_token %}</form>
-<table class="table-contrast">
-    <thead><tr><th>Contenedor</th><th>Proveedor</th><th>Estado</th><th>SWB</th><th>Precinto</th><th>Manifiesto</th><th>ETA</th></tr></thead>
-    <tbody>
-    {% for c in page_obj %}
-    <tr id="row-{{ c.id }}">
-        <td>{{ c.numero_contenedor }}</td><td>{{ c.proveedor.nombre }}</td>
-        <td id="estado-{{ c.id }}">{{ c.get_estado_display }}</td>
-        <td><input class="inline-input" data-campo="swb" value="{{ c.swb }}" onblur="guardarInline({{ c.id }}, this)"></td>
-        <td><input class="inline-input" data-campo="precinto" value="{{ c.precinto }}" onblur="guardarInline({{ c.id }}, this)"></td>
-        <td><input class="inline-input" data-campo="numero_manifiesto" value="{{ c.numero_manifiesto }}" onblur="guardarInline({{ c.id }}, this)"></td>
-        <td>{{ c.eta_actual|date:"d M"|default:"—" }}</td>
-    </tr>
-    {% empty %}<tr><td colspan="7">Sin contenedores.</td></tr>{% endfor %}
-    </tbody>
-</table>
-{% include '_partials/pagination.html' with page=page_obj extra_qs=extra_qs %}
+{% block title %}Logística Premium · SERROT{% endblock %}
+{% block extra_css %}
 <style>
-.inline-input { width:100%; padding:5px; border:1px dashed var(--border); background:transparent; color:var(--text); }
-.logistics-filter-search { flex:1; margin-bottom:0; }
-.logistics-filter-count { width:110px; margin-bottom:0; }
-.logistics-filter-button { align-self:flex-start; }
-@media (max-width:600px) {
-    .logistics-filter-search { min-width:100%; }
-    .logistics-filter-count { flex:1; width:auto; }
+.sidebar { display: none !important; }
+.app-main {
+    width: 100%;
+    height: 100vh;
+    min-height: 0;
+    margin-left: 0;
+    overflow: hidden;
+}
+.app-main > .navbar-custom {
+    flex: 0 0 var(--navbar-height);
+}
+.app-main > .content {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    width: 100%;
+    max-width: none;
+    height: calc(100vh - var(--navbar-height));
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+}
+.logistica-top-nav {
+    z-index: 20;
+    display: flex;
+    flex: 0 0 56px;
+    align-items: center;
+    gap: 20px;
+    min-width: 0;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur);
+}
+.logistica-brand {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-primary);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 17px;
+    font-weight: 800;
+    text-decoration: none;
+}
+.logistica-nav-links {
+    display: flex;
+    flex: 1 1 auto;
+    gap: 4px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+.logistica-nav-links a {
+    flex: 0 0 auto;
+    padding: 7px 12px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: color .2s, background .2s;
+}
+.logistica-nav-links a:hover {
+    background: var(--bg-surface-2);
+    color: var(--text-primary);
+}
+.logistica-nav-links a.active {
+    background: var(--accent-gradient);
+    box-shadow: 0 4px 12px var(--accent-glow);
+    color: #fff;
+}
+.logistica-toolbar {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 58px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg-surface-1);
+}
+.logistica-filter-links,
+.logistica-search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.logistica-filter-links .btn-mini {
+    white-space: nowrap;
+}
+.logistica-filter-links .btn-mini.active {
+    border-color: transparent;
+    background: var(--accent-gradient);
+    box-shadow: 0 0 12px var(--accent-glow);
+    color: #fff;
+}
+.logistica-filter-links .btn-mini.danger {
+    border-color: rgba(239, 68, 68, .3);
+    color: var(--danger);
+}
+.logistica-filter-links .btn-mini.danger.active {
+    background: var(--danger);
+    color: #fff;
+}
+.logistica-filter-links .btn-mini.warn {
+    border-color: rgba(245, 158, 11, .3);
+    color: var(--warning);
+}
+.logistica-filter-links .btn-mini.warn.active {
+    background: var(--warning);
+    color: #111827;
+}
+.logistica-search {
+    flex-wrap: nowrap;
+    margin: 0;
+}
+.logistica-search .custom-input {
+    width: min(250px, 30vw);
+    min-width: 160px;
+    padding: 8px 12px;
+}
+.logistica-per-page {
+    width: 78px;
+    min-width: 78px;
+    padding: 8px;
+}
+.logistica-pdf {
+    white-space: nowrap;
+}
+.logistica-shortcuts {
+    flex: 0 0 100%;
+    color: var(--text-tertiary);
+    font-size: 10px;
+}
+.logistica-table-container {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    background: var(--bg-base);
+    overscroll-behavior: contain;
+}
+.table-excel {
+    width: 100%;
+    min-width: 1024px;
+    border-collapse: separate;
+    border-spacing: 0 7px;
+    table-layout: fixed;
+}
+.table-excel th {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    padding: 10px 8px;
+    border-right: 1px solid var(--border-subtle);
+    border-bottom: 2px solid var(--border-strong);
+    background: var(--bg-surface-2);
+    color: var(--text-secondary);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .5px;
+    text-align: center;
+    text-transform: uppercase;
+}
+.table-excel th:first-child {
+    padding-left: 12px;
+    border-radius: 8px 0 0 8px;
+    text-align: left;
+}
+.table-excel th:last-child {
+    border-radius: 0 8px 8px 0;
+}
+.table-excel th .fa-solid {
+    margin-right: 4px;
+    color: var(--accent-primary);
+}
+.table-excel td {
+    padding: 4px 8px;
+    border-top: 1px solid var(--border-subtle);
+    border-right: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--border-subtle);
+    background: linear-gradient(135deg, var(--bg-surface-2) 0%, var(--bg-surface-1) 100%);
+    text-align: center;
+    vertical-align: middle;
+    transition: background .2s, border-color .2s, box-shadow .2s, transform .2s;
+}
+[data-theme="light"] .table-excel td {
+    background: linear-gradient(135deg, #fff 0%, #f8fafc 100%);
+}
+.table-excel td:first-child {
+    padding-left: 12px;
+    border-left: 1px solid var(--border-subtle);
+    border-radius: 8px 0 0 8px;
+    text-align: left;
+}
+.table-excel td:last-child {
+    border-radius: 0 8px 8px 0;
+}
+.table-excel tbody tr:hover td {
+    transform: translateY(-2px);
+    background: linear-gradient(135deg, var(--bg-surface-3) 0%, var(--bg-surface-2) 100%);
+    border-color: var(--border-strong);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .2);
+}
+[data-theme="light"] .table-excel tbody tr:hover td {
+    background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .08);
+}
+.table-excel th.sticky-col,
+.table-excel td.sticky-col {
+    position: sticky;
+    left: 0;
+    z-index: 5;
+    background: linear-gradient(135deg, var(--bg-surface-2) 0%, var(--bg-surface-1) 100%);
+    box-shadow: 4px 0 8px -4px rgba(0, 0, 0, .2);
+}
+[data-theme="light"] .table-excel td.sticky-col {
+    background: linear-gradient(135deg, #fff 0%, #f8fafc 100%);
+}
+.table-excel th.sticky-col {
+    z-index: 15;
+    background: var(--bg-surface-2);
+}
+.table-excel tbody tr:hover td.sticky-col {
+    background: linear-gradient(135deg, var(--bg-surface-3) 0%, var(--bg-surface-2) 100%);
+}
+[data-theme="light"] .table-excel tbody tr:hover td.sticky-col {
+    background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+}
+[data-theme="dark"] .table-excel tbody tr.row-selected td {
+    border-color: rgba(245, 158, 11, .3) !important;
+    background: rgba(245, 158, 11, .08) !important;
+    box-shadow: inset 0 0 10px rgba(245, 158, 11, .1), 0 0 15px rgba(245, 158, 11, .15);
+}
+[data-theme="dark"] .table-excel tbody tr.row-selected td:first-child {
+    border-left: 3px solid var(--warning);
+}
+[data-theme="light"] .table-excel tbody tr.row-selected td {
+    border-color: rgba(59, 130, 246, .3) !important;
+    background: rgba(59, 130, 246, .08) !important;
+    box-shadow: inset 0 0 10px rgba(59, 130, 246, .1), 0 0 15px rgba(59, 130, 246, .15);
+}
+[data-theme="light"] .table-excel tbody tr.row-selected td:first-child {
+    border-left: 3px solid var(--accent-primary);
+}
+.container-cell {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+.container-cell .chk-factura {
+    flex: 0 0 auto;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+}
+.container-cell-info {
+    min-width: 0;
+    overflow: hidden;
+}
+.container-cell-info strong,
+.container-cell-info small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.container-cell-info strong {
+    font-size: 12px;
+}
+.container-cell-info small {
+    font-size: 10px;
+}
+.container-cell-info strong {
+    color: var(--text-primary);
+}
+.container-cell-info small {
+    font-family: 'JetBrains Mono', monospace;
+}
+.order-num-text {
+    color: #CBD5E1;
+    font: 600 10px monospace;
+    letter-spacing: .5px;
+}
+[data-theme="light"] .order-num-text {
+    color: #64748B;
+}
+.eye-btn {
+    display: inline-flex;
+    flex: 0 0 28px;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 50%;
+    background: var(--bg-surface-1);
+    color: var(--text-secondary);
+    text-decoration: none;
+    transition: all .3s cubic-bezier(.34, 1.56, .64, 1);
+}
+.eye-btn:hover {
+    transform: scale(1.15) rotate(5deg);
+    border-color: transparent;
+    background: var(--accent-primary);
+    box-shadow: 0 0 12px var(--accent-glow);
+    color: #fff;
+}
+.custom-checkbox {
+    position: relative;
+    display: inline-block;
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    padding: 0;
+    appearance: none;
+    -webkit-appearance: none;
+    border: 2px solid var(--border-strong);
+    border-radius: 50%;
+    background: var(--bg-surface-1);
+    cursor: pointer;
+    transition: background .2s, border-color .2s, box-shadow .2s;
+}
+.custom-checkbox:hover {
+    border-color: var(--accent-primary);
+}
+.custom-checkbox:focus-visible {
+    outline: 3px solid var(--accent-glow);
+    outline-offset: 2px;
+}
+.custom-checkbox:checked {
+    border-color: var(--accent-primary);
+    background: var(--accent-primary);
+    box-shadow: 0 0 8px var(--accent-glow);
+}
+.custom-checkbox:checked::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    color: #fff;
+    content: '\f00c';
+    font-family: 'Font Awesome 6 Free';
+    font-size: 11px;
+    font-weight: 900;
+    transform: translate(-50%, -50%);
+}
+.excel-input {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 6px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    background: rgba(0, 0, 0, .15);
+    color: #fff;
+    font: 700 13px 'JetBrains Mono', monospace;
+    text-align: center;
+    transition: background .2s, border-color .2s, box-shadow .2s, transform .2s;
+}
+[data-theme="light"] .excel-input {
+    border-color: #e2e8f0;
+    background: #f1f5f9;
+    color: #0f172a;
+}
+.excel-input[type="number"]::-webkit-inner-spin-button,
+.excel-input[type="number"]::-webkit-outer-spin-button {
+    margin: 0;
+    -webkit-appearance: none;
+}
+.excel-input[type="number"] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+.excel-input:hover {
+    border-color: var(--border-strong);
+}
+[data-theme="light"] .excel-input:hover {
+    background: #e2e8f0;
+}
+.excel-input:focus {
+    border-color: var(--accent-primary);
+    outline: none;
+    background: var(--bg-surface-1);
+    color: var(--text-primary);
+    box-shadow: 0 0 0 2px var(--accent-glow);
+    transform: translateY(-1px);
+}
+.excel-input:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+.excel-input.saving,
+.docs-complete-input.saving {
+    border-color: var(--info);
+    animation: logistics-pulse 1s infinite;
+}
+.excel-input.saved,
+.docs-complete-input.saved {
+    border-color: var(--success) !important;
+    background: rgba(16, 185, 129, .15);
+    color: var(--success);
+}
+.excel-input.error,
+.docs-complete-input.error {
+    border-color: var(--danger) !important;
+    background: rgba(239, 68, 68, .15);
+    color: var(--danger);
+    animation: logistics-shake .4s;
+}
+.excel-input.missing {
+    border-bottom: 2px solid var(--warning);
+}
+.excel-input.price-input {
+    color: var(--warning);
+    font-weight: 800;
+    font-size: 14px;
+    text-shadow: 0 0 10px rgba(245, 158, 11, .3);
+}
+.excel-input.saved.price-input {
+    color: var(--success);
+    text-shadow: none;
+}
+.excel-input.error.price-input {
+    color: var(--danger);
+    text-shadow: none;
+}
+[data-theme="light"] .excel-input.price-input {
+    color: var(--warning);
+}
+[data-theme="light"] .excel-input.saved.price-input {
+    color: var(--success);
+}
+[data-theme="light"] .excel-input.error.price-input {
+    color: var(--danger);
+}
+.docs-complete-input {
+    cursor: pointer;
+}
+.logistica-pagination {
+    flex: 0 0 auto;
+    padding: 4px 12px 8px;
+    background: var(--bg-base);
+}
+.logistica-pagination .mt-4 {
+    margin-top: 0 !important;
+}
+.logistica-pagination > p {
+    margin-bottom: 0;
+}
+@keyframes logistics-pulse {
+    0% { box-shadow: 0 0 0 0 rgba(6, 182, 212, .4); }
+    70% { box-shadow: 0 0 0 4px rgba(6, 182, 212, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0); }
+}
+@keyframes logistics-shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+}
+@media (max-width: 900px) {
+    .logistica-top-nav { gap: 10px; padding: 0 10px; }
+    .logistica-nav-links a { padding: 7px 9px; }
+    .logistica-toolbar { align-items: flex-start; }
+    .logistica-search { flex-wrap: wrap; }
+}
+@media (max-width: 600px) {
+    .logistica-brand { font-size: 14px; }
+    .logistica-toolbar { padding: 8px; }
+    .logistica-filter-links { width: 100%; }
+    .logistica-search { width: 100%; }
+    .logistica-search .custom-input { flex: 1; width: auto; min-width: 0; }
 }
 </style>
 {% endblock %}
+{% block content %}
+<nav class="logistica-top-nav" aria-label="Navegación principal de SERROT">
+    <a class="logistica-brand" href="{% url 'dashboard' %}">
+        <i class="fa-solid fa-box" style="color:var(--accent-primary);"></i> SERROT
+    </a>
+    <div class="logistica-nav-links">
+        <a href="{% url 'dashboard' %}"><i class="fa-solid fa-house"></i> Inicio</a>
+        <a href="{% url 'contenedores_lista' %}"><i class="fa-solid fa-box"></i> Contenedores</a>
+        <a href="{% url 'logistica_inbox' %}" class="active" aria-current="page"><i class="fa-solid fa-clipboard-check"></i> Logística</a>
+        <a href="{% url 'pagos_pendientes' %}"><i class="fa-solid fa-money-bill-transfer"></i> Pagos</a>
+        <a href="{% url 'finanzas_resumen' %}"><i class="fa-solid fa-chart-line"></i> Finanzas</a>
+    </div>
+</nav>
+
+<div class="logistica-toolbar">
+    <span class="logistica-shortcuts">Tab: siguiente celda · Enter: misma celda de la fila inferior · Esc: cancelar</span>
+    <div class="logistica-filter-links" aria-label="Filtros de logística">
+        <a href="?" class="btn-mini {% if not filtro_actual %}active{% endif %}">
+            Todos <span class="text-muted">({{ kpis.total }})</span>
+        </a>
+        <a href="?filtro=sin_docs" class="btn-mini {% if filtro_actual == 'sin_docs' %}danger{% endif %}">
+            <i class="fa-solid fa-file-circle-xmark"></i> Docs incompletos ({{ kpis.sin_docs }})
+        </a>
+        <a href="?filtro=sin_swb" class="btn-mini {% if filtro_actual == 'sin_swb' %}warn{% endif %}">
+            <i class="fa-solid fa-triangle-exclamation"></i> Sin SWB ({{ kpis.sin_swb }})
+        </a>
+        <a href="?filtro=sin_manifiesto" class="btn-mini {% if filtro_actual == 'sin_manifiesto' %}warn{% endif %}">
+            <i class="fa-solid fa-file-lines"></i> Sin manifiesto ({{ kpis.sin_manifiesto }})
+        </a>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <form method="get" class="logistica-search">
+            {% if filtro_actual %}<input type="hidden" name="filtro" value="{{ filtro_actual }}">{% endif %}
+            <label class="visually-hidden" for="logistica-search">Buscar logística</label>
+            <input id="logistica-search" type="search" name="q" value="{{ q }}"
+                   placeholder="Buscar contenedor, orden, BL o SWB" class="custom-input">
+            <label class="visually-hidden" for="logistica-per-page">Filas por página</label>
+            <select id="logistica-per-page" name="per_page" class="custom-input logistica-per-page"
+                    onchange="this.form.submit()">
+                <option value="25" {% if request.GET.per_page == '25' or not request.GET.per_page %}selected{% endif %}>25</option>
+                <option value="50" {% if request.GET.per_page == '50' %}selected{% endif %}>50</option>
+                <option value="100" {% if request.GET.per_page == '100' %}selected{% endif %}>100</option>
+            </select>
+            <button type="submit" class="btn-primary-custom" aria-label="Buscar">
+                <i class="fa-solid fa-magnifying-glass"></i>
+            </button>
+        </form>
+        <button type="button" class="btn-amber logistica-pdf" onclick="generarFacturas()">
+            <i class="fa-solid fa-file-pdf"></i> Facturas PDF
+        </button>
+    </div>
+</div>
+
+<form hidden id="csrf-token-form">{% csrf_token %}</form>
+<div class="logistica-table-container">
+    <table class="table-excel" id="tabla-logistica">
+        <colgroup>
+            <col style="width:170px">
+            <col style="width:70px">
+            <col style="width:80px">
+            <col style="width:90px">
+            <col style="width:100px">
+            <col style="width:100px">
+            <col style="width:106px">
+            <col style="width:60px">
+            <col>
+            <col style="width:56px">
+        </colgroup>
+        <thead>
+            <tr>
+                <th class="sticky-col">
+                    <input type="checkbox" id="selectAll" class="custom-checkbox"
+                           aria-label="Seleccionar todos los contenedores">
+                    <i class="fa-solid fa-box"></i> Contenedor / Orden
+                </th>
+                <th><i class="fa-solid fa-calendar-days"></i> ETA</th>
+                <th><i class="fa-solid fa-boxes-stacked"></i> Cajas</th>
+                <th><i class="fa-solid fa-weight-hanging"></i> Peso (kg)</th>
+                <th><i class="fa-solid fa-dollar-sign"></i> Precio venta</th>
+                <th><i class="fa-solid fa-file-invoice"></i> SWB</th>
+                <th><i class="fa-solid fa-file-lines"></i> Manifiesto</th>
+                <th><i class="fa-solid fa-folder-open"></i> Docs OK</th>
+                <th><i class="fa-solid fa-note-sticky"></i> Nota faltante</th>
+                <th aria-label="Ver detalle"><i class="fa-solid fa-eye"></i></th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for c in page_obj %}
+            <tr id="row-{{ c.id }}" data-row="{{ forloop.counter0 }}">
+                <td class="sticky-col">
+                    <div class="container-cell">
+                        <input type="checkbox" class="custom-checkbox chk-factura" value="{{ c.id }}"
+                               aria-label="Seleccionar {{ c.numero_contenedor }}">
+                        <div class="container-cell-info">
+                            <strong class="num">{{ c.numero_contenedor }}</strong>
+                            <span class="order-num-text">{{ c.orden.numero }}</span>
+                        </div>
+                    </div>
+                </td>
+                <td>
+                    <input type="date" class="excel-input" data-col="0" data-campo="eta_actual"
+                           data-saved-value="{{ c.eta_actual|date:'Y-m-d' }}"
+                           aria-label="ETA de {{ c.numero_contenedor }}"
+                           value="{{ c.eta_actual|date:'Y-m-d' }}">
+                </td>
+                <td>
+                    <input type="number" min="0" step="1" class="excel-input" data-col="1"
+                           data-campo="cantidad_cajas"
+                           data-saved-value="{{ c.cantidad_cajas|default_if_none:'' }}"
+                           aria-label="Cajas de {{ c.numero_contenedor }}"
+                           value="{{ c.cantidad_cajas|default_if_none:'' }}">
+                </td>
+                <td>
+                    <input type="number" min="0" step="0.01" class="excel-input" data-col="2"
+                           data-campo="peso" data-saved-value="{{ c.peso|default_if_none:'' }}"
+                           aria-label="Peso de {{ c.numero_contenedor }}"
+                           value="{{ c.peso|default_if_none:'' }}" placeholder="0.00">
+                </td>
+                <td>
+                    <input type="number" min="0" step="0.01" class="excel-input price-input" data-col="3"
+                           data-campo="precio_venta_usd"
+                           data-saved-value="{{ c.precio_venta_usd|default_if_none:'' }}"
+                           aria-label="Precio de venta de {{ c.numero_contenedor }}"
+                           value="{{ c.precio_venta_usd|default_if_none:'' }}" placeholder="0.00">
+                </td>
+                <td>
+                    <input type="text" class="excel-input {% if not c.swb %}missing{% endif %}" data-col="4"
+                           data-campo="swb" data-saved-value="{{ c.swb }}"
+                           aria-label="SWB de {{ c.numero_contenedor }}"
+                           value="{{ c.swb }}" placeholder="Requerido">
+                </td>
+                <td>
+                    <input type="text" class="excel-input" data-col="5" data-campo="numero_manifiesto"
+                           data-saved-value="{{ c.numero_manifiesto }}"
+                           aria-label="Manifiesto de {{ c.numero_contenedor }}"
+                           value="{{ c.numero_manifiesto }}" placeholder="—">
+                </td>
+                <td class="text-center">
+                    <input id="docs-complete-{{ c.id }}" type="checkbox"
+                           class="custom-checkbox docs-complete-input" data-col="6"
+                           data-campo="documentos_completos"
+                           data-saved-value="{{ c.documentos_completos|yesno:'true,false' }}"
+                           aria-label="Documentos completos de {{ c.numero_contenedor }}"
+                           {% if c.documentos_completos %}checked{% endif %}>
+                </td>
+                <td>
+                    <input id="docs-note-{{ c.id }}" type="text" class="excel-input" data-col="7"
+                           data-campo="documentos_faltantes_nota"
+                           data-saved-value="{{ c.documentos_faltantes_nota }}"
+                           aria-label="Documento faltante de {{ c.numero_contenedor }}"
+                           value="{{ c.documentos_faltantes_nota }}" placeholder="¿Qué falta?"
+                           {% if c.documentos_completos %}disabled{% endif %}>
+                </td>
+                <td>
+                    <a href="{% url 'contenedor_detalle' c.id %}" class="eye-btn"
+                       title="Ver ficha completa de {{ c.numero_contenedor }}"
+                       aria-label="Ver detalle de {{ c.numero_contenedor }}">
+                        <i class="fa-solid fa-eye"></i>
+                    </a>
+                </td>
+            </tr>
+        {% empty %}
+            <tr>
+                <td colspan="10" class="text-center py-5 text-muted">
+                    No hay contenedores que mostrar.
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+<div class="logistica-pagination">
+    {% include '_partials/pagination.html' with page=page_obj extra_qs=extra_qs %}
+</div>
+{% endblock %}
 {% block extra_js %}
 <script>
-async function guardarInline(id, input) {
-    const body = {};
-    body[input.dataset.campo] = input.value;
-    const csrf = document.querySelector('[name=csrfmiddlewaretoken]');
-    try {
-        const response = await fetch(`/api/logistica/${id}/autosave/`, {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf ? csrf.value : ''},
-            body: JSON.stringify(body)
-        });
-        const result = await response.json();
-        if (!response.ok || !result.ok) throw new Error(result.error || 'No se pudo guardar.');
-        input.classList.add('saved');
-        document.getElementById(`estado-${id}`).textContent = result.data.estado;
-        setTimeout(() => input.classList.remove('saved'), 900);
-    } catch (error) {
-        alert(error.message);
+function toggleAll(source) {
+    document.querySelectorAll('.chk-factura').forEach(function (checkbox) {
+        checkbox.checked = source.checked;
+        checkbox.closest('tr').classList.toggle('row-selected', source.checked);
+    });
+    source.indeterminate = false;
+}
+
+function toggleRowSelection(checkbox) {
+    checkbox.closest('tr').classList.toggle('row-selected', checkbox.checked);
+
+    var selectors = Array.from(document.querySelectorAll('.chk-factura'));
+    var selectedCount = selectors.filter(function (item) { return item.checked; }).length;
+    var selectAll = document.getElementById('selectAll');
+    if (selectAll) {
+        selectAll.checked = selectors.length > 0 && selectedCount === selectors.length;
+        selectAll.indeterminate = selectedCount > 0 && selectedCount < selectors.length;
     }
 }
+
+function generarFacturas() {
+    var selected = Array.from(document.querySelectorAll('.chk-factura:checked')).map(function (checkbox) {
+        return checkbox.value;
+    });
+    if (!selected.length) {
+        alert('Selecciona al menos un contenedor.');
+        return;
+    }
+    var params = new URLSearchParams();
+    selected.forEach(function (id) { params.append('ids', id); });
+    window.open('/export/facturas-bulk/?' + params.toString(), '_blank');
+}
+
+(function () {
+    var table = document.getElementById('tabla-logistica');
+    if (!table) return;
+
+    var pendingSaves = new WeakMap();
+    var saveSequences = new WeakMap();
+
+    function currentValue(input) {
+        return input.type === 'checkbox' ? input.checked : input.value;
+    }
+
+    function sameValue(first, second, type) {
+        if (type === 'checkbox') return String(first) === String(second);
+        if (type !== 'number') return String(first) === String(second);
+        if (!String(first) || !String(second)) return !String(first) && !String(second);
+
+        function normalize(value) {
+            var parts = String(value).split('.');
+            var integer = parts[0].replace(/^0+(?=\d)/, '');
+            var decimals = (parts[1] || '').replace(/0+$/, '');
+            return decimals ? integer + '.' + decimals : integer;
+        }
+        return normalize(first) === normalize(second);
+    }
+
+    function setState(input, state) {
+        input.classList.remove('saving', 'saved', 'error');
+        if (state) input.classList.add(state);
+    }
+
+    function showSaveError(message) {
+        if (typeof window.showToast === 'function') {
+            window.showToast('danger', message);
+        } else {
+            alert(message);
+        }
+    }
+
+    function guardarCelda(input) {
+        var field = input.dataset.campo;
+        var value = currentValue(input);
+        var savedValue = input.dataset.savedValue || '';
+        var record = pendingSaves.get(input);
+        if (sameValue(value, savedValue, input.type) && !(record && record.pending)) {
+            return Promise.resolve();
+        }
+
+        var sequence = (saveSequences.get(input) || 0) + 1;
+        saveSequences.set(input, sequence);
+        if (!record) record = {promise: Promise.resolve(), pending: 0};
+        record.pending += 1;
+
+        var request = record.promise.catch(function () {}).then(async function () {
+            var id = input.closest('tr').id.replace('row-', '');
+            var previousValue = input.dataset.savedValue || '';
+            var completeInput = document.getElementById('docs-complete-' + id);
+            var noteIsLocked = field === 'documentos_faltantes_nota'
+                && completeInput && completeInput.checked;
+            if (noteIsLocked || sameValue(value, previousValue, input.type)) {
+                if (noteIsLocked) {
+                    input.value = '';
+                    input.dataset.savedValue = '';
+                }
+                if (saveSequences.get(input) === sequence) setState(input, null);
+                return;
+            }
+
+            if (saveSequences.get(input) === sequence) setState(input, 'saving');
+            var csrf = document.querySelector('[name=csrfmiddlewaretoken]');
+            try {
+                var response = await fetch('/api/logistica/' + id + '/autosave/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrf ? csrf.value : ''
+                    },
+                    body: JSON.stringify({[field]: value})
+                });
+                var result = await response.json();
+                if (!response.ok || !result.ok) {
+                    throw new Error(result.error || 'No se pudo guardar.');
+                }
+
+                var normalizedValue = String(value);
+                if (
+                    input.type === 'number' && !normalizedValue
+                    && ['cantidad_cajas', 'peso', 'precio_venta_usd'].includes(field)
+                ) {
+                    normalizedValue = '';
+                } else if (input.type === 'number' && !normalizedValue) {
+                    normalizedValue = '0';
+                } else if (typeof value === 'string') {
+                    normalizedValue = value.trim();
+                }
+                input.dataset.savedValue = normalizedValue;
+                if (saveSequences.get(input) !== sequence) return;
+
+                var unchangedWhileSaving = sameValue(currentValue(input), value, input.type);
+                if (field === 'documentos_completos') {
+                    var note = document.getElementById('docs-note-' + id);
+                    if (note) {
+                        note.disabled = input.checked;
+                        if (input.checked) {
+                            note.value = '';
+                            note.dataset.savedValue = '';
+                        }
+                    }
+                } else if (field === 'documentos_faltantes_nota' && completeInput && completeInput.checked) {
+                    input.value = '';
+                    input.dataset.savedValue = '';
+                }
+
+                if (input.type !== 'checkbox' && unchangedWhileSaving) {
+                    input.value = normalizedValue;
+                }
+                if (field === 'swb') {
+                    var swbValue = unchangedWhileSaving ? normalizedValue : currentValue(input);
+                    input.classList.toggle('missing', !String(swbValue).trim());
+                }
+                setState(input, unchangedWhileSaving ? 'saved' : null);
+                if (unchangedWhileSaving) {
+                    window.setTimeout(function () {
+                        if (saveSequences.get(input) === sequence) setState(input, null);
+                    }, 1400);
+                }
+            } catch (error) {
+                if (saveSequences.get(input) !== sequence) return;
+                setState(input, 'error');
+                if (sameValue(currentValue(input), value, input.type)) {
+                    if (input.type === 'checkbox') {
+                        input.checked = previousValue === 'true';
+                    } else {
+                        input.value = previousValue;
+                    }
+                }
+                showSaveError(error.message || 'Error al guardar. Intenta de nuevo.');
+                window.setTimeout(function () {
+                    if (saveSequences.get(input) === sequence) setState(input, null);
+                }, 2000);
+            }
+        });
+
+        record.promise = request.finally(function () {
+            record.pending -= 1;
+            if (!record.pending) pendingSaves.delete(input);
+        });
+        pendingSaves.set(input, record);
+        return record.promise;
+    }
+
+    function navigateTab(input, backwards) {
+        var cells = Array.from(table.querySelectorAll('[data-col].excel-input, [data-col].docs-complete-input'))
+            .filter(function (cell) { return !cell.disabled; });
+        var index = cells.indexOf(input);
+        var next = cells[index + (backwards ? -1 : 1)];
+        if (next) next.focus();
+    }
+
+    function navigateDown(input) {
+        var nextRow = input.closest('tr').nextElementSibling;
+        var column = input.dataset.col;
+        while (nextRow) {
+            var candidate = nextRow.querySelector('[data-col="' + column + '"]');
+            if (candidate && !candidate.disabled) {
+                candidate.focus();
+                return;
+            }
+            nextRow = nextRow.nextElementSibling;
+        }
+    }
+
+    table.querySelectorAll('[data-col].excel-input, [data-col].docs-complete-input').forEach(function (input) {
+        input.addEventListener('focus', function () {
+            if (input.type === 'text' || input.type === 'number') input.select();
+        });
+        input.addEventListener('blur', function () { guardarCelda(input); });
+        if (input.type === 'checkbox') {
+            input.addEventListener('change', function () { guardarCelda(input); });
+        }
+        input.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                if (input.type === 'checkbox') {
+                    input.checked = input.dataset.savedValue === 'true';
+                } else {
+                    input.value = input.dataset.savedValue || '';
+                }
+                input.blur();
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                input.blur();
+                navigateDown(input);
+            } else if (event.key === 'Tab') {
+                var cells = Array.from(table.querySelectorAll('[data-col].excel-input, [data-col].docs-complete-input'))
+                    .filter(function (cell) { return !cell.disabled; });
+                var index = cells.indexOf(input);
+                var nextIndex = index + (event.shiftKey ? -1 : 1);
+                if (nextIndex >= 0 && nextIndex < cells.length) {
+                    event.preventDefault();
+                    navigateTab(input, event.shiftKey);
+                }
+            }
+        });
+    });
+
+    table.querySelectorAll('.chk-factura').forEach(function (checkbox) {
+        checkbox.addEventListener('change', function () {
+            toggleRowSelection(checkbox);
+        });
+    });
+
+    var selectAll = document.getElementById('selectAll');
+    if (selectAll) {
+        selectAll.addEventListener('change', function () { toggleAll(selectAll); });
+    }
+})();
 </script>
 {% endblock %}

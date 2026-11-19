@@ -8,11 +8,12 @@ from django.db import DatabaseError, transaction
 from django.db.models import DecimalField, Q, Sum
 from django.db.models.functions import Coalesce
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.utils.http import urlencode
 
 from core.decorators import role_required
 from core.forms import PagoCatalogoForm
-from core.models import Contenedor, Credito, Pago, TasaCambio
+from core.models import Contenedor, Credito, Pago, SaldoAFavor, TasaCambio
 from core.services import aplicar_pago_a_contenedor, aplicar_pago_auto, usar_credito
 
 
@@ -159,7 +160,7 @@ def nuevo_pago(request):
                         )
                         usar_credito(
                             credito,
-                            data['_suma'],
+                            max(data['monto_presupuesto'], data['_suma']),
                             referencia=data.get('numero_referencia', ''),
                             notas=data.get('notas', ''),
                         )
@@ -196,6 +197,40 @@ def nuevo_pago(request):
                                 assignment['monto'],
                                 **payment_options,
                             ))
+
+                    assigned = data['_suma']
+                    budget = data['monto_presupuesto']
+                    if data['metodo_pago'] == 'SALDO_FAVOR':
+                        list(
+                            SaldoAFavor.objects.select_for_update()
+                            .order_by('pk')
+                            .values_list('pk', flat=True)
+                        )
+                        available = SaldoAFavor.total_disponible()
+                        if available < assigned:
+                            raise ValueError(
+                                f'Saldo a favor insuficiente. Disponible: ${available}, '
+                                f'requerido: ${assigned}.'
+                            )
+                        SaldoAFavor.objects.create(
+                            tipo='USADO',
+                            monto=assigned,
+                            pago_origen=created[0],
+                            notas='Saldo a favor aplicado a los contenedores seleccionados.',
+                            creado_por=request.user.get_username(),
+                        )
+                    elif budget > assigned + Decimal('0.02'):
+                        excedente = budget - assigned
+                        SaldoAFavor.objects.create(
+                            tipo='GENERADO',
+                            monto=excedente,
+                            pago_origen=created[0],
+                            notas=(
+                                'Excedente del presupuesto del pago. '
+                                f'Presupuesto: {budget}; asignado: {assigned}.'
+                            ),
+                            creado_por=request.user.get_username(),
+                        )
 
                 messages.success(
                     request,
@@ -246,6 +281,7 @@ def nuevo_pago(request):
         'initial_assignments': _restaurar_asignaciones(form.get_asignaciones(), mode),
         'draft_key': f'serrot_payment_draft_{request.user.pk}',
         'restore_draft': request.method == 'GET',
+        'saldo_favor': SaldoAFavor.total_disponible(),
     })
     return render(request, 'pagos/wizard.html', context)
 
@@ -263,7 +299,7 @@ def pago_catalogo_partial(request):
 @role_required('ADMIN', 'OPERADOR', 'CONTADOR')
 def lista_pagos_pendientes(request):
     qs = Pago.objects.filter(estado='PENDIENTE').select_related(
-        'contenedor', 'contenedor__orden', 'contenedor__proveedor',
+        'contenedor', 'contenedor__orden', 'contenedor__proveedor', 'contenedor__naviera',
     ).order_by('fecha_vencimiento')
     paginator = Paginator(qs, 25)
     page_obj = paginator.get_page(request.GET.get('page'))
@@ -271,4 +307,5 @@ def lista_pagos_pendientes(request):
     return render(request, 'pagos/list.html', {
         'page_obj': page_obj,
         'extra_qs': f'{extra_qs}&' if extra_qs else '',
+        'today_date': timezone.localdate(),
     })

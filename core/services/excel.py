@@ -64,14 +64,15 @@ HEADER_ALIASES = {
     'flete': 'flete_usd',
     'seguro': 'seguro_usd',
     'gastos': 'gastos_extra_usd',
-    'fact_act': 'fact_act_status',
-    'deposito_a_pagar': 'deposito_planeado',
-    'deposito': 'deposito_planeado',
-    'pagado': 'pagado_historico',
+    'fact_act': 'fact_act',
+    'fact_act_status': 'fact_act',
+    'deposito_a_pagar': 'deposito_a_pagar',
+    'deposito': 'deposito_a_pagar',
+    'pagado': 'pagado_excel',
     'pago_para_liquidar_saldo': 'pago_liquidar',
     'pago_para_liquidar': 'pago_liquidar',
-    'formato_cajas': 'formato',
-    'formato': 'formato',
+    'formato_cajas': 'formato_cajas',
+    'formato': 'formato_cajas',
     'cantidad_de_cajas': 'cantidad_cajas',
     'cantidad_cajas': 'cantidad_cajas',
     'peso': 'peso',
@@ -235,7 +236,7 @@ def parse_excel(file_obj) -> ParseResult:
             for key, index in field_map.items()
         }
         data['_row_number'] = row_number
-        data['_has_deposito_column'] = 'deposito_planeado' in field_map
+        data['_has_deposito_column'] = 'deposito_a_pagar' in field_map
         data['numero_contenedor'] = number
         data['orden_numero'] = _as_text(data.get('orden_numero'))
         data['orden_padre'] = (
@@ -246,7 +247,7 @@ def parse_excel(file_obj) -> ParseResult:
         data['fecha_zarpe'] = _parse_date(data.get('fecha_zarpe'))
         for key in (
             'valor_factura_usd', 'total_eur', 'valor_factura_eur',
-            'deposito_planeado', 'pagado_historico', 'pago_liquidar',
+            'deposito_a_pagar', 'pagado_excel', 'pago_liquidar',
             'flete_usd', 'seguro_usd', 'gastos_extra_usd', 'peso',
             'comision_cliente', 'comision_jc',
         ):
@@ -254,6 +255,14 @@ def parse_excel(file_obj) -> ParseResult:
         if data.get('cantidad_cajas') is not None:
             amount = _parse_decimal(data['cantidad_cajas'])
             data['cantidad_cajas'] = int(amount) if amount is not None else None
+        # Mantener las claves históricas de datos_excel y exponer los campos
+        # dedicados que reflejan la misma fila de Excel.
+        data['formato_cajas'] = _as_text(data.get('formato_cajas'))
+        data['formato'] = data['formato_cajas']
+        data['fact_act'] = _as_text(data.get('fact_act'))
+        data['fact_act_status'] = data['fact_act']
+        data['deposito_planeado'] = data.get('deposito_a_pagar')
+        data['pagado_historico'] = data.get('pagado_excel')
         result.filas.append(data)
 
     if not result.filas:
@@ -302,6 +311,13 @@ def _importar_fila(fila: dict, tasa, comision: Decimal, usuario: str, result: Im
     number = fila['numero_contenedor']
     existing = Contenedor.objects.filter(numero_contenedor=number).first()
     if existing:
+        if existing.editado_manualmente:
+            result.omitidos += 1
+            result.errores.append(
+                f'{fila.get("_row_number", "?")}: {number} omitido. '
+                'Fue editado manualmente por un usuario.'
+            )
+            return
         if existing.archivado or existing.estado != 'TRANSITO':
             result.omitidos += 1
             return
@@ -443,6 +459,13 @@ def _importar_fila(fila: dict, tasa, comision: Decimal, usuario: str, result: Im
         gastos_extra_usd=fila.get('gastos_extra_usd') or Decimal('0'),
         cliente_final=client,
         datos_excel=datos_excel,
+        formato_cajas=fila.get('formato_cajas', ''),
+        cantidad_cajas=fila.get('cantidad_cajas'),
+        peso=fila.get('peso'),
+        fact_act=fila.get('fact_act', ''),
+        deposito_a_pagar=fila.get('deposito_a_pagar') or Decimal('0'),
+        pagado_excel=fila.get('pagado_excel') or Decimal('0'),
+        pago_liquidar=settlement,
         estado='TRANSITO',
     )
 

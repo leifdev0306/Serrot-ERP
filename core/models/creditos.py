@@ -1,6 +1,7 @@
 """Crédito con proveedor y movimientos de la línea."""
-from django.db import models
 from decimal import Decimal
+from django.db import models
+from django.db.models import F
 
 from ._base import TimeStampedModel
 from .proveedores import Proveedor
@@ -56,3 +57,53 @@ class MovimientoCredito(TimeStampedModel):
 
     class Meta:
         ordering = ['-fecha_creacion']
+
+
+class SaldoAFavor(TimeStampedModel):
+    """Libro mayor de excedentes y usos de saldo a favor."""
+    TIPOS = [
+        ('GENERADO', 'Generado (Excedente)'),
+        ('USADO', 'Usado en Pago'),
+    ]
+
+    tipo = models.CharField(max_length=15, choices=TIPOS)
+    monto = models.DecimalField(max_digits=14, decimal_places=2)
+    proveedor = models.ForeignKey(
+        'Proveedor',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        help_text='Opcional. Si el saldo es específico de un proveedor.',
+    )
+    pago_origen = models.ForeignKey(
+        'Pago',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='saldos_generados',
+        help_text='Pago relacionado con la generación o uso de este saldo.',
+    )
+    notas = models.TextField(blank=True)
+    creado_por = models.CharField(max_length=150, blank=True)
+
+    class Meta:
+        ordering = ['-fecha_creacion']
+        verbose_name = 'Saldo a Favor'
+        verbose_name_plural = 'Saldos a Favor'
+
+    def __str__(self):
+        return f'{self.tipo} · ${self.monto}'
+
+    @classmethod
+    def total_disponible(cls):
+        total = cls.objects.aggregate(
+            total=models.Sum(
+                models.Case(
+                    models.When(tipo='GENERADO', then=F('monto')),
+                    models.When(tipo='USADO', then=-F('monto')),
+                    default=Decimal('0'),
+                    output_field=models.DecimalField(max_digits=14, decimal_places=2),
+                )
+            )
+        )['total']
+        return total if total is not None else Decimal('0')
