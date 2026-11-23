@@ -73,20 +73,29 @@ def lista_contenedores(request):
     })
 
 
+from core.models import Contenedor, Pago, Incidencia, PrecioHistorial
+# ... (importaciones anteriores)
+
 @login_required
 def detalle_contenedor(request, pk):
-    contenedor = get_object_or_404(
-        Contenedor.objects.select_related(
-            'orden', 'proveedor', 'naviera', 'producto', 'cliente_final',
-        ),
+    c = get_object_or_404(
+        Contenedor.objects.select_related('orden', 'proveedor', 'naviera', 'producto', 'cliente_final'),
         pk=pk,
     )
-    tracking_result = request.session.pop(f'tracking_result_{pk}', None)
+    
+    # Obtener pagos, incidencias y tracking
+    pagos = c.pagos.order_by('-fecha_creacion')
+    incidencias = c.incidencias.order_by('-fecha_creacion')
+    historial_precios = c.precios_historial.order_by('-fecha_creacion')[:20]
+    
+    # Recuperar resultado del tracking si viene de la sincronización
+    tracking_result = request.session.pop('tracking_result', None)
+
     return render(request, 'contenedores/detail.html', {
-        'contenedor': contenedor,
-        'pagos': contenedor.pagos.order_by('-fecha_creacion'),
-        'incidencias': contenedor.incidencias.order_by('-fecha_creacion'),
-        'historial_precios': contenedor.precios_historial.order_by('-fecha_creacion')[:20],
+        'contenedor': c,
+        'pagos': pagos,
+        'incidencias': incidencias,
+        'historial_precios': historial_precios,
         'tracking_result': tracking_result,
     })
 

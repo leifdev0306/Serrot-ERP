@@ -1,49 +1,19 @@
-"""Importar Excel con una sola subida y confirmación desde la sesión."""
+"""Importar Excel — flujo de 2 pasos sin re-subir."""
 import uuid
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib import messages
-from django.db import DatabaseError
 from django.shortcuts import redirect, render
 
 from core.decorators import role_required
 from core.services.excel import importar_excel, parse_excel
 
 
+IMPORT_TMP_DIR = Path(settings.MEDIA_ROOT) / 'imports' / 'tmp'
+IMPORT_TMP_DIR.mkdir(parents=True, exist_ok=True)
+
 SESSION_KEY = 'serrot_import_uuid'
-EXTENSION_KEY = 'serrot_import_extension'
-ALLOWED_EXTENSIONS = {'.xlsx', '.xlsm'}
-
-
-def _import_tmp_dir() -> Path:
-    return Path(settings.MEDIA_ROOT) / 'imports' / 'tmp'
-
-
-def _session_file_path(request) -> Path | None:
-    identifier = request.session.get(SESSION_KEY)
-    extension = request.session.get(EXTENSION_KEY)
-    if not identifier or extension not in ALLOWED_EXTENSIONS:
-        return None
-    try:
-        safe_identifier = uuid.UUID(str(identifier)).hex
-    except (ValueError, TypeError, AttributeError):
-        return None
-    return _import_tmp_dir() / f'{safe_identifier}{extension}'
-
-
-def _limpiar_temporal(request, extra_path: Path | None = None) -> None:
-    old_path = _session_file_path(request)
-    request.session.pop(SESSION_KEY, None)
-    request.session.pop(EXTENSION_KEY, None)
-
-    paths = {old_path} if old_path else set()
-    if extra_path:
-        temp_dir = _import_tmp_dir().resolve()
-        if extra_path.resolve().parent == temp_dir:
-            paths.add(extra_path)
-    for path in paths:
-        path.unlink(missing_ok=True)
 
 
 @role_required('ADMIN', 'OPERADOR')
@@ -52,79 +22,97 @@ def importar_excel_view(request):
         _limpiar_temporal(request)
         return render(request, 'excel_import/upload.html')
 
-    if request.POST.get('action') == 'confirm':
-        full_path = _session_file_path(request)
-        if full_path is None:
-            _limpiar_temporal(request)
+    action = request.POST.get('action', '')
+
+    # ─── CONFIRMAR: usar el archivo temporal guardado ─────
+    if action == 'confirm':
+        uuid_str = request.session.get(SESSION_KEY)
+        if not uuid_str:
             messages.error(request, 'La sesión de importación expiró. Sube el archivo nuevamente.')
             return redirect('excel_importar')
-        if not full_path.is_file():
-            _limpiar_temporal(request, full_path)
-            messages.error(request, 'El archivo temporal ya no está disponible. Sube el Excel nuevamente.')
+
+        full_path = IMPORT_TMP_DIR / f'{uuid_str}.xlsx'
+        if not full_path.exists():
+            messages.error(request, 'El archivo ya no está disponible. Sube el Excel nuevamente.')
+            request.session.pop(SESSION_KEY, None)
             return redirect('excel_importar')
 
         try:
-            with full_path.open('rb') as uploaded_file:
-                result = importar_excel(uploaded_file, usuario=request.user.username)
-        except (OSError, DatabaseError) as exc:
-            messages.error(request, f'No se pudo completar la importación: {exc}')
-            return redirect('excel_importar')
-        finally:
+            with open(full_path, 'rb') as f:
+                result = importar_excel(f, usuario=request.user.username)
+
+            # Limpieza
             _limpiar_temporal(request, full_path)
 
-        for error in result.errores[:10]:
-            messages.error(request, error)
-        for duplicate in result.duplicados:
-            messages.warning(request, duplicate)
-        messages.success(
-            request,
-            f'Importación completada: {result.creados} creados, '
-            f'{result.actualizados} actualizados, {result.omitidos} omitidos, '
-            f'{result.pagos_historicos} pagos históricos y '
-            f'{result.pagos_pendientes} pagos pendientes.',
-        )
-        return redirect('contenedores_lista')
+            if result.errores:
+                for e in result.errores[:10]:
+                    messages.error(request, e)
+                    
+            if result.duplicados:
+                for d in result.duplicados[:5]:
+                    messages.warning(request, d)
 
-    uploaded_file = request.FILES.get('archivo')
-    if not uploaded_file:
+            messages.success(
+                request,
+                f'Importación completada: {result.creados} creados, '
+                f'{result.actualizados} actualizados, {result.omitidos} omitidos, '
+                f'{result.pagos_historicos} pagos históricos, '
+                f'{result.pagos_pendientes} pagos pendientes.'
+            )
+            return redirect('contenedores_lista')
+        except Exception as e:
+            messages.error(request, f'Error al importar: {e}')
+            return redirect('excel_importar')
+
+    # ─── PREVIEW: guardar archivo + parsear ───────────────
+    archivo = request.FILES.get('archivo')
+    if not archivo:
         messages.error(request, 'Debes seleccionar un archivo.')
         return redirect('excel_importar')
 
-    extension = Path(uploaded_file.name).suffix.lower()
-    if extension not in ALLOWED_EXTENSIONS:
+    if not archivo.name.lower().endswith(('.xlsx', '.xlsm')):
         messages.error(request, 'Solo se aceptan archivos .xlsx o .xlsm.')
         return redirect('excel_importar')
 
+    # Limpiar import anterior si existía
     _limpiar_temporal(request)
-    import_dir = _import_tmp_dir()
-    full_path = None
-    try:
-        import_dir.mkdir(parents=True, exist_ok=True)
-        identifier = uuid.uuid4().hex
-        full_path = import_dir / f'{identifier}{extension}'
-        with full_path.open('xb') as destination:
-            for chunk in uploaded_file.chunks():
-                destination.write(chunk)
-    except OSError as exc:
-        if full_path:
-            _limpiar_temporal(request, full_path)
-        messages.error(request, f'No se pudo guardar el archivo temporal: {exc}')
-        return redirect('excel_importar')
 
-    request.session[SESSION_KEY] = identifier
-    request.session[EXTENSION_KEY] = extension
+    # Guardar
+    uuid_str = str(uuid.uuid4())
+    full_path = IMPORT_TMP_DIR / f'{uuid_str}.xlsx'
+    with open(full_path, 'wb') as dest:
+        for chunk in archivo.chunks():
+            dest.write(chunk)
+
+    request.session[SESSION_KEY] = uuid_str
+
+    # Parsear
     try:
-        with full_path.open('rb') as saved_file:
-            parsed = parse_excel(saved_file)
-    except OSError as exc:
+        with open(full_path, 'rb') as f:
+            parsed = parse_excel(f)
+    except Exception as e:
+        messages.error(request, f'No se pudo leer el archivo: {e}')
         _limpiar_temporal(request, full_path)
-        messages.error(request, f'No se pudo leer el archivo: {exc}')
         return redirect('excel_importar')
 
     return render(request, 'excel_import/preview.html', {
         'filas': parsed.filas,
         'errores': parsed.errores,
         'duplicados': parsed.duplicados,
-        'header_row_index': parsed.header_row_index,
-        'filename': uploaded_file.name,
+        'filename': archivo.name,
+        'total_creables': sum(
+            1 for f in parsed.filas
+            if f.get('numero_contenedor') and f.get('valor_factura_usd')
+        ),
     })
+
+
+def _limpiar_temporal(request, extra_path: Path | None = None):
+    """Borra el archivo temporal anterior y limpia la session."""
+    uuid_str = request.session.pop(SESSION_KEY, None)
+    if uuid_str:
+        path = IMPORT_TMP_DIR / f'{uuid_str}.xlsx'
+        if path.exists():
+            path.unlink(missing_ok=True)
+    if extra_path and extra_path.exists():
+        extra_path.unlink(missing_ok=True)
