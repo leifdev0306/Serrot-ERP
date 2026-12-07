@@ -43,7 +43,8 @@
                     </div>
                 </div>
                 <p class="cat-meta">
-                    <strong>{{ c.orden.numero }}</strong> · {{ c.proveedor.nombre }}
+                    <strong>{{ c.orden.numero }}</strong> · {{ c.producto.nombre }}
+                    · {{ c.proveedor.nombre }}
                     {% if c.eta_actual %} · ETA {{ c.eta_actual|date:"d M" }}{% endif %}
                 </p>
                 <div class="cat-pendientes">

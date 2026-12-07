@@ -1,0 +1,5 @@
+-Analizar el excel de forma exahustiva para la formacion de los principales factores , prestar atencion al prepago, valor de venta , capturar del excel toda la informacion y reflejarla en los datos de los contenedores
+-en el modulo principal de pagos revisar bien lo que es el saldo pendiente y el credito fijo de 200000 euros, cambiar todo para fijar el precio en auros y entonces segun el cambio en USD se fija al cerrar el contenedor para el valor total en USD.
+-Falta el producto de los contenedores , esto es fundamental incluirlo en los principales lugares como los detalles de contenedores y las listas.
+-En el modulo de logistica verificar los documentos necesarios para una automatizacion ms precisas de los elementos 
+-Verificar el modiulos de pagos para que sea mas preciso facil y que al selecionar el contenedor con el metodo de pago correspondiente de detalles precisos si no se puede agergar a la lista .

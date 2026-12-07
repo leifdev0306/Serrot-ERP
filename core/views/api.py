@@ -80,7 +80,6 @@ def logistica_autosave(request, pk):
     campos_numericos = {
         'cantidad_cajas': ('integer', 10, 0),
         'peso': ('decimal', 12, 2),
-        'precio_venta_usd': ('decimal', 14, 2),
         'deposito_a_pagar': ('decimal', 14, 2),
         'pagado_excel': ('decimal', 14, 2),
         'pago_liquidar': ('decimal', 14, 2),
@@ -126,7 +125,7 @@ def logistica_autosave(request, pk):
             kind, max_digits, decimal_places = campos_numericos[campo]
             if valor is None or valor == '':
                 parsed = (
-                    None if campo in ('cantidad_cajas', 'peso', 'precio_venta_usd')
+                    None if campo in ('cantidad_cajas', 'peso')
                     else Decimal('0')
                 )
             else:

@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Ficha de costos · {{ contenedor.numero_contenedor }} · SERROT{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1><i class="fa-solid fa-calculator" style="color:var(--accent-primary);"></i> Ficha de costos</h1>
+        <p class="muted">{{ contenedor.numero_contenedor }} · {{ contenedor.proveedor.nombre }}</p>
+    </div>
+    <a href="{% url 'contenedor_detalle' contenedor.id %}" class="btn-mini">
+        <i class="fa-solid fa-arrow-left"></i> Volver al detalle
+    </a>
+</div>
+
+<section class="dash-section" style="padding:32px;">
+    <div class="kpi-grid" style="grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin-bottom:28px;">
+        <div class="kpi-card"><div class="kpi-label">Valor CIF</div><div class="kpi-value">${{ ficha.valor_cif_usd|floatformat:2|intcomma }}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Arancel ({{ ficha.porcentaje_arancel }}%)</div><div class="kpi-value">${{ ficha.arancel_usd|floatformat:2|intcomma }}</div></div>
+        <div class="kpi-card"><div class="kpi-label">ISV ({{ ficha.tasa_isv }}%)</div><div class="kpi-value">${{ ficha.impuesto_ventas_isv_usd|floatformat:2|intcomma }}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Costo total</div><div class="kpi-value">${{ ficha.costo_total_nacionalizacion_usd|floatformat:2|intcomma }}</div></div>
+    </div>
+
+    <p class="muted">Control ONAT: {% if control_onat.cumple_requisitos %}Requisitos vigentes{% else %}Pendiente{% endif %}</p>
+    <form method="post" id="ficha-form">
+        {% csrf_token %}
+
+        <div class="section-header"><h2><i class="fa-solid fa-route"></i> Método de importación</h2></div>
+        <div class="field-enhanced" style="margin-bottom:28px;">
+            <label for="{{ form.metodo.id_for_label }}">{{ form.metodo.label }}</label>
+            {{ form.metodo }}
+            {% for error in form.metodo.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="section-header"><h2><i class="fa-solid fa-globe"></i> Contexto</h2></div>
+        <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin:16px 0 28px;">
+            {% for field in form %}
+                {% if field.name == 'actor_economico' or field.name == 'puerto_entrada' or field.name == 'tasa_cambio_cup_usd' %}
+                <div class="field-enhanced">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+                    {% for error in field.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+
+        <div class="section-header"><h2><i class="fa-solid fa-dollar-sign"></i> Mercancía y CIF (USD)</h2></div>
+        <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin:16px 0 28px;">
+            {% for field in form %}
+                {% if field.name == 'valor_fob_usd' or field.name == 'flete_internacional_usd' or field.name == 'seguro_internacional_usd' %}
+                <div class="field-enhanced">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+                    {% for error in field.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+
+        <div class="section-header"><h2><i class="fa-solid fa-file-invoice-dollar"></i> Tributos aduaneros</h2></div>
+        <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin:16px 0 28px;">
+            {% for field in form %}
+                {% if field.name == 'porcentaje_arancel' or field.name == 'tasa_isv' or field.name == 'tasa_servicios_aduaneros_usd' %}
+                <div class="field-enhanced">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+                    {% for error in field.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+
+        <div class="section-header"><h2><i class="fa-solid fa-ship"></i> Costos operativos comunes</h2></div>
+        <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin:16px 0 28px;">
+            {% for field in form %}
+                {% if field.name == 'gastos_portuarios_thc_usd' or field.name == 'dias_almacenaje' or field.name == 'tarifa_almacenaje_diaria_usd' or field.name == 'transporte_interno_usd' or field.name == 'otros_gastos_operativos_usd' %}
+                <div class="field-enhanced">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+                    {% for error in field.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+
+        <div class="method-specific" data-method="AGENCIA_ESTATAL">
+            <div class="section-header"><h2><i class="fa-solid fa-building-columns"></i> Agencia Estatal</h2></div>
+            <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:16px 0 28px;">
+                {% for field in form %}
+                    {% if field.name == 'agencia_importadora' or field.name == 'numero_resolucion_agencia' or field.name == 'comision_agencia_estatal_usd' or field.name == 'moneda_original_comision' %}
+                    <div class="field-enhanced">
+                        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.name == 'agencia_importadora' %} <span class="required">*</span>{% endif %}</label>
+                        {{ field }}
+                        {% for error in field.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+                    </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="method-specific" data-method="MIPYME_DIRECTA">
+            <div class="section-header"><h2><i class="fa-solid fa-rocket"></i> MIPYME Directa (MINCEX)</h2></div>
+            <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:16px 0 28px;">
+                {% for field in form %}
+                    {% if field.name == 'numero_facultad_mincex' or field.name == 'fecha_vigencia_facultad' or field.name == 'costo_obtencion_facultad_usd' or field.name == 'honorarios_agente_aduanal_usd' or field.name == 'costos_onat_usd' or field.name == 'moneda_original_honorarios' %}
+                    <div class="field-enhanced">
+                        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.name == 'numero_facultad_mincex' %} <span class="required">*</span>{% endif %}</label>
+                        {{ field }}
+                        {% if field.help_text %}<small class="muted">{{ field.help_text }}</small>{% endif %}
+                        {% for error in field.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+                    </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="section-header"><h2><i class="fa-solid fa-note-sticky"></i> Observaciones</h2></div>
+        <div class="field-enhanced" style="margin:16px 0 24px;">
+            <label for="{{ form.observaciones.id_for_label }}">{{ form.observaciones.label }}</label>
+            {{ form.observaciones }}
+            {% for error in form.observaciones.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+        </div>
+        {% for error in form.non_field_errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+
+        <div style="display:flex; justify-content:flex-end; gap:12px; margin-top:24px; border-top:1px solid var(--border-subtle); padding-top:24px;">
+            <a href="{% url 'contenedor_detalle' contenedor.id %}" class="btn-mini">Cancelar</a>
+            <button type="submit" class="btn-primary-custom"><i class="fa-solid fa-floppy-disk"></i> Guardar ficha</button>
+        </div>
+    </form>
+</section>
+
+<script>
+(function () {
+    const select = document.getElementById('id_metodo');
+    if (!select) return;
+
+    function toggleMethodFields() {
+        document.querySelectorAll('.method-specific').forEach(function (block) {
+            const active = block.dataset.method === select.value;
+            block.hidden = !active;
+            block.querySelectorAll('input, select, textarea').forEach(function (input) {
+                input.disabled = !active;
+            });
+        });
+    }
+
+    select.addEventListener('change', toggleMethodFields);
+    toggleMethodFields();
+})();
+</script>
+{% endblock %}

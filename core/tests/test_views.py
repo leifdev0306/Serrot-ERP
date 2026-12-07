@@ -65,10 +65,10 @@ class AuthenticatedPagesTest(TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, 'data-campo="cantidad_cajas"')
         self.assertContains(page, 'data-campo="peso"')
-        self.assertContains(page, 'data-campo="precio_venta_usd"')
+        self.assertNotContains(page, 'data-campo="precio_venta_usd"')
         self.assertContains(page, 'id="tabla-logistica"')
         self.assertContains(page, 'data-campo="eta_actual"')
-        self.assertContains(page, 'data-col="7"')
+        self.assertContains(page, 'data-col="6"')
         self.assertContains(page, 'Enter: misma celda de la fila inferior')
         self.assertContains(page, 'position: sticky')
         self.assertContains(page, 'logistica-top-nav')
@@ -78,7 +78,6 @@ class AuthenticatedPagesTest(TestCase):
         self.assertContains(page, 'row-selected')
         self.assertContains(page, 'function toggleRowSelection')
         self.assertContains(page, 'background: rgba(0, 0, 0, .15)')
-        self.assertContains(page, 'text-shadow: 0 0 10px rgba(245, 158, 11, .3)')
         self.assertContains(page, 'order-num-text')
         self.assertContains(page, 'eye-btn')
         self.assertContains(page, 'custom-checkbox')
@@ -148,7 +147,6 @@ class AuthenticatedPagesTest(TestCase):
                 'formato_cajas': '10 x 1 kg',
                 'cantidad_cajas': '125',
                 'peso': '987.65',
-                'precio_venta_usd': '1500.25',
                 'fact_act': 'Revisada',
                 'deposito_a_pagar': '300.00',
                 'pagado_excel': '100.00',
@@ -163,12 +161,20 @@ class AuthenticatedPagesTest(TestCase):
         self.assertEqual(contenedor.formato_cajas, '10 x 1 kg')
         self.assertEqual(contenedor.cantidad_cajas, 125)
         self.assertEqual(contenedor.peso, Decimal('987.65'))
-        self.assertEqual(contenedor.precio_venta_usd, Decimal('1500.25'))
+        self.assertIsNone(contenedor.precio_venta_usd)
         self.assertEqual(contenedor.fact_act, 'Revisada')
         self.assertEqual(contenedor.deposito_a_pagar, Decimal('300.00'))
         self.assertEqual(contenedor.pagado_excel, Decimal('100.00'))
         self.assertEqual(contenedor.pago_liquidar, Decimal('200.00'))
-        self.assertTrue(PrecioHistorial.objects.filter(contenedor=contenedor).exists())
+        self.assertFalse(PrecioHistorial.objects.filter(contenedor=contenedor).exists())
+
+        rejected_price = self.client.post(
+            f'/api/logistica/{contenedor.pk}/autosave/',
+            data=json.dumps({'precio_venta_usd': '1500.25'}),
+            content_type='application/json',
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+        self.assertEqual(rejected_price.status_code, 400)
 
         invalid_number = self.client.post(
             f'/api/logistica/{contenedor.pk}/autosave/',
@@ -184,7 +190,6 @@ class AuthenticatedPagesTest(TestCase):
                 'eta_actual': '',
                 'cantidad_cajas': '',
                 'peso': '',
-                'precio_venta_usd': '',
             }),
             content_type='application/json',
             HTTP_X_CSRFTOKEN=csrf,
@@ -194,7 +199,6 @@ class AuthenticatedPagesTest(TestCase):
         self.assertIsNone(contenedor.eta_actual)
         self.assertIsNone(contenedor.cantidad_cajas)
         self.assertIsNone(contenedor.peso)
-        self.assertIsNone(contenedor.precio_venta_usd)
 
     def test_logistica_edit_full_validates_and_persists_manual_fields(self):
         self.client.force_login(self.user)
@@ -217,7 +221,6 @@ class AuthenticatedPagesTest(TestCase):
                 'formato_cajas': '10 x 1 kg',
                 'cantidad_cajas': '100',
                 'peso': '1234.50',
-                'precio_venta_usd': '150.00',
                 'documentos_completos': False,
                 'documentos_faltantes_nota': 'Falta SWB',
             }),
@@ -229,7 +232,7 @@ class AuthenticatedPagesTest(TestCase):
         self.assertEqual(contenedor.formato_cajas, '10 x 1 kg')
         self.assertEqual(contenedor.cantidad_cajas, 100)
         self.assertEqual(contenedor.peso, Decimal('1234.50'))
-        self.assertEqual(contenedor.precio_venta_usd, Decimal('150.00'))
+        self.assertIsNone(contenedor.precio_venta_usd)
         self.assertFalse(contenedor.documentos_completos)
         self.assertEqual(contenedor.documentos_faltantes_nota, 'Falta SWB')
         self.assertTrue(contenedor.editado_manualmente)
@@ -242,6 +245,13 @@ class AuthenticatedPagesTest(TestCase):
         self.assertEqual(invalid.status_code, 400)
         contenedor.refresh_from_db()
         self.assertEqual(contenedor.peso, Decimal('1234.50'))
+
+        rejected_price = self.client.post(
+            f'/logistica/{contenedor.pk}/edit-full/',
+            data=json.dumps({'precio_venta_usd': '150.00'}),
+            content_type='application/json',
+        )
+        self.assertEqual(rejected_price.status_code, 400)
 
     def test_bulk_invoice_export_preserves_selection_and_returns_pdf(self):
         self.client.force_login(self.user)
@@ -348,6 +358,42 @@ class AuthenticatedPagesTest(TestCase):
         form = ContenedorForm()
 
         self.assertEqual(form['fecha_zarpe'].value(), timezone.localdate())
+
+    def test_import_method_sets_the_expected_tariff(self):
+        proveedor = Proveedor.objects.create(
+            nombre='Proveedor arancel',
+            requiere_naviera=False,
+        )
+        orden = Orden.objects.create(
+            numero='ORD-ARANCEL',
+            proveedor=proveedor,
+            fecha=date.today(),
+        )
+        producto = Producto.objects.create(nombre='Producto arancel')
+        data = {
+            'numero_contenedor': 'TARIFF00001',
+            'orden': orden.pk,
+            'proveedor': proveedor.pk,
+            'producto': producto.pk,
+            'valor_factura_usd': '100.00',
+            'flete_usd': '0.00',
+            'seguro_usd': '0.00',
+            'gastos_extra_usd': '0.00',
+            'metodo_importacion': 'AGENCIA_ESTATAL',
+            'porcentaje_arancel': '6.00',
+        }
+
+        form = ContenedorForm(data=data)
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['porcentaje_arancel'], Decimal('6.00'))
+
+        data['metodo_importacion'] = 'MIPYME_DIRECTA'
+        data['porcentaje_arancel'] = '0.00'
+        form = ContenedorForm(data=data)
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['porcentaje_arancel'], Decimal('0.00'))
 
     def test_container_and_order_lists_filter_by_supplier(self):
         self.client.force_login(self.user)
@@ -460,11 +506,9 @@ class AuthenticatedPagesTest(TestCase):
         self.client.force_login(self.user)
         supplier = Proveedor.objects.create(nombre='Proveedor crédito financiero')
         other_supplier = Proveedor.objects.create(nombre='Otro proveedor crédito')
-        credit = Credito.objects.create(
-            proveedor=supplier,
-            monto_otorgado=Decimal('100.00'),
-            fecha_apertura=timezone.localdate(),
-        )
+        credit = Credito.obtener_linea_principal()
+        credit.monto_usado = Decimal('30.00')
+        credit.save(update_fields=['monto_usado'])
         Credito.objects.create(
             proveedor=other_supplier,
             monto_otorgado=Decimal('200.00'),
@@ -517,24 +561,24 @@ class AuthenticatedPagesTest(TestCase):
 
         response = self.client.get('/finanzas/')
 
-        self.assertEqual(response.context['credito_total'], Decimal('300.00'))
+        self.assertEqual(response.context['credito_total'], Decimal('200000.00'))
         self.assertEqual(response.context['credito_usado'], Decimal('30.00'))
-        self.assertEqual(response.context['credito_disponible'], Decimal('270.00'))
+        self.assertEqual(response.context['credito_disponible'], Decimal('199970.00'))
         self.assertEqual(response.context['saldo_favor'], Decimal('30.00'))
         self.assertEqual(response.context['nacionalizados'], Decimal('25.00'))
         self.assertEqual(response.context['chart_dinero']['labels'][2], 'Nacionalizados')
         self.assertEqual(response.context['chart_dinero']['data'][2], 25.0)
         self.assertEqual(response.context['tendencia'][-1]['ingresos'], 80.0)
         self.assertEqual(response.context['tendencia'][-1]['egresos'], 30.0)
-        self.assertContains(response, 'Crédito disponible (USD)')
+        self.assertContains(response, 'Crédito disponible (EUR)')
         self.assertContains(response, 'Saldo a favor')
         self.assertContains(response, 'id="chart-flujo-caja"')
         self.assertContains(response, 'Exportar reporte')
 
         filtered = self.client.get(f'/finanzas/?proveedor={supplier.pk}')
-        self.assertEqual(filtered.context['credito_total'], Decimal('100.00'))
+        self.assertEqual(filtered.context['credito_total'], Decimal('200000.00'))
         self.assertEqual(filtered.context['credito_usado'], Decimal('30.00'))
-        self.assertEqual(filtered.context['credito_disponible'], Decimal('70.00'))
+        self.assertEqual(filtered.context['credito_disponible'], Decimal('199970.00'))
 
     def test_pending_payment_row_shows_supplier_and_links_to_container_selection(self):
         self.client.force_login(self.user)

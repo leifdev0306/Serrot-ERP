@@ -50,7 +50,9 @@ def orden_detalle(request, pk):
     orden = get_object_or_404(Orden.objects.select_related('proveedor'), pk=pk)
     return render(request, 'ordenes/detail.html', {
         'orden': orden,
-        'contenedores': orden.contenedores.filter(archivado=False).order_by('-id'),
+        'contenedores': orden.contenedores.filter(
+            archivado=False,
+        ).select_related('producto').order_by('-id'),
     })
 
 

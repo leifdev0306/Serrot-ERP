@@ -12,6 +12,7 @@ from .caja import caja_list, caja_movimiento_crear, cierre_caja
 from .api import (
     command_palette_search, notificaciones, logistica_autosave,
 )
+from . import usuarios
 
 __all__ = [
     'login_view', 'logout_view',
@@ -23,4 +24,5 @@ __all__ = [
     'lista_pagos_pendientes', 'nuevo_pago', 'pago_catalogo_partial',
     'caja_list', 'caja_movimiento_crear', 'cierre_caja',
     'command_palette_search', 'notificaciones', 'logistica_autosave',
+    'usuarios',
 ]

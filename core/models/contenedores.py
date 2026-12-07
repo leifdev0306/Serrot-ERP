@@ -31,6 +31,15 @@ class Contenedor(SoftDeleteModel):
     swb = models.CharField(max_length=60, blank=True)
     precinto = models.CharField(max_length=60, blank=True)
     numero_manifiesto = models.CharField(max_length=60, blank=True)
+    barco = models.CharField(max_length=100, blank=True, verbose_name='Buque')
+    ship_period = models.CharField(max_length=50, blank=True, verbose_name='Periodo de embarque')
+    ets = models.DateField(null=True, blank=True, verbose_name='ETS')
+    consignatario = models.CharField(max_length=200, blank=True)
+    notify = models.CharField(max_length=200, blank=True, verbose_name='Notify party')
+    responsable = models.CharField(max_length=10, blank=True)
+    estado_documental = models.CharField(max_length=50, blank=True)
+    telex_release = models.CharField(max_length=20, blank=True)
+    courier_number = models.CharField(max_length=100, blank=True)
     documentos_completos = models.BooleanField(
         default=False, db_index=True, help_text='¿Están todos los documentos?',
     )
@@ -61,9 +70,22 @@ class Contenedor(SoftDeleteModel):
     # Valores (todo en USD salvo indicado)
     valor_factura_usd = models.DecimalField(max_digits=14, decimal_places=2)
     valor_factura_eur = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    precio_venta_eur = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    tasa_cambio_cierre = models.DecimalField(max_digits=10, decimal_places=4, null=True, blank=True)
     flete_usd = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
     seguro_usd = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
     gastos_extra_usd = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
+    METODOS_IMPORTACION = [
+        ('AGENCIA_ESTATAL', 'Agencia Estatal'),
+        ('MIPYME_DIRECTA', 'MIPYME Directa'),
+    ]
+    metodo_importacion = models.CharField(
+        max_length=20, choices=METODOS_IMPORTACION, default='AGENCIA_ESTATAL',
+    )
+    porcentaje_arancel = models.DecimalField(
+        max_digits=5, decimal_places=2, default=Decimal('6.00'),
+        help_text='Arancel aduanero. Se aplica al valor de factura si está nacionalizado.',
+    )
 
     # Comercialización
     cliente_final = models.ForeignKey(
@@ -104,6 +126,16 @@ class Contenedor(SoftDeleteModel):
     def __str__(self):
         return f'{self.numero_contenedor} · {self.orden.numero}'
 
+    def save(self, *args, **kwargs):
+        if self.metodo_importacion == 'NACIONALIZADO':
+            self.porcentaje_arancel = Decimal('6.00')
+        elif self.metodo_importacion in ('NO_NACIONALIZADO', 'TRANSITO'):
+            self.porcentaje_arancel = Decimal('0.00')
+        update_fields = kwargs.get('update_fields')
+        if update_fields is not None:
+            kwargs['update_fields'] = set(update_fields) | {'porcentaje_arancel'}
+        return super().save(*args, **kwargs)
+
     # ------------------------------------------------------------------
     # Cálculos de negocio (siempre en Decimal)
     # ------------------------------------------------------------------
@@ -132,13 +164,36 @@ class Contenedor(SoftDeleteModel):
     def saldo_pendiente(self) -> Decimal:
         return max(self.valor_factura_usd - self.total_pagado(), Decimal('0'))
 
+    @property
+    def costo_arancel(self) -> Decimal:
+        ficha = self.ficha_costo_obj
+        if ficha is not None:
+            return ficha.arancel_usd
+        return (
+            self.valor_factura_usd * self.porcentaje_arancel / Decimal('100')
+        ).quantize(Decimal('0.01'))
+
     def calcular_costo_total(self) -> Decimal:
-        return self.valor_factura_usd + self.flete_usd + self.seguro_usd + self.gastos_extra_usd
+        ficha = self.ficha_costo_obj
+        if ficha is not None:
+            return ficha.costo_total_nacionalizacion_usd
+        return (
+            self.valor_factura_usd + self.flete_usd + self.seguro_usd
+            + self.gastos_extra_usd + self.costo_arancel
+        ).quantize(Decimal('0.01'))
 
     def calcular_margen(self) -> Decimal:
         if not self.precio_venta_usd:
             return Decimal('0')
         return self.precio_venta_usd - self.calcular_costo_total()
+
+    @property
+    def ficha_costo_obj(self):
+        return getattr(self, 'ficha_costo', None)
+
+    @property
+    def tiene_ficha_costo(self):
+        return self.ficha_costo_obj is not None
 
     def tiene_incidencia_activa(self) -> bool:
         return self.incidencias.filter(resuelta=False).exists()
@@ -166,12 +221,30 @@ class Contenedor(SoftDeleteModel):
             raise ValueError(
                 f'Transición no permitida: {self.estado} → {nuevo_estado}'
             )
+        if nuevo_estado == 'CERRADO' and self.precio_venta_eur is not None:
+            from .tasas import TasaCambio
+
+            tasa = TasaCambio.actual()
+            if not tasa or tasa.eur_usd <= 0:
+                raise ValueError(
+                    'No se puede cerrar el contenedor con precio de venta en EUR '
+                    'sin una tasa EUR/USD válida.'
+                )
+            self.tasa_cambio_cierre = tasa.eur_usd
+            self.precio_venta_usd = (
+                self.precio_venta_eur * tasa.eur_usd
+            ).quantize(Decimal('0.01'))
+            self.save(update_fields=[
+                'precio_venta_usd', 'tasa_cambio_cierre', 'fecha_actualizacion',
+            ])
         if nuevo_estado == 'DETENIDO':
             self.estado_al_momento = self.estado
         elif self.estado == 'DETENIDO':
             self.estado_al_momento = ''
         self.estado = nuevo_estado
-        self.save(update_fields=['estado', 'estado_al_momento', 'fecha_actualizacion'])
+        self.save(update_fields=[
+            'estado', 'estado_al_momento', 'fecha_actualizacion',
+        ])
 
     def fecha_vencimiento_saldo(self):
         """ETA - N días (configurable)."""

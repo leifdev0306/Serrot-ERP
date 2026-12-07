@@ -1,4 +1,6 @@
 """Verifica invariantes de pagos, caja y crédito."""
+from decimal import Decimal
+
 from django.core.management.base import BaseCommand, CommandError
 
 from core.models import Contenedor, Credito, MovimientoCaja, Pago
@@ -26,6 +28,18 @@ class Command(BaseCommand):
         for credito in Credito.objects.all():
             if credito.monto_usado + credito.monto_disponible() != credito.monto_otorgado:
                 errors.append(f'El crédito {credito.pk} tiene saldo inconsistente.')
+        principales = Credito.objects.filter(es_principal=True)
+        principales_count = principales.count()
+        if principales_count > 1:
+            errors.append(
+                f'INV-16: Hay {principales_count} líneas de crédito principales (debe haber 1).'
+            )
+        for credito in principales:
+            if credito.monto_otorgado != Decimal('200000.00'):
+                errors.append(
+                    f'INV-16: Línea principal {credito.pk} tiene {credito.monto_otorgado} '
+                    'en vez de 200000.'
+                )
         if errors:
             for error in errors:
                 self.stderr.write(self.style.ERROR(error))

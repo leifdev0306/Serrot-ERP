@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}Precios y ganancias · SERROT{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1><i class="fa-solid fa-tags" style="color:var(--accent-primary);"></i> Precios y ganancias</h1>
+        <p class="muted">Define el precio de venta por contenedor y consulta el margen estimado.</p>
+    </div>
+</div>
+<section class="dash-section" style="padding:0; overflow:hidden;">
+    <div class="table-responsive-custom">
+        <table class="table-contrast">
+            <thead>
+                <tr>
+                    <th>Contenedor</th>
+                    <th>Orden</th>
+                    <th>Método</th>
+                    <th style="text-align:right;">Costo total</th>
+                    <th style="text-align:right;">Precio de venta (USD)</th>
+                    <th style="text-align:right;">Ganancia estimada</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for contenedor in page_obj %}
+                <tr>
+                    <td><a href="{% url 'contenedor_detalle' contenedor.pk %}">{{ contenedor.numero_contenedor }}</a></td>
+                    <td>{{ contenedor.orden.numero }}</td>
+                    <td>{{ contenedor.get_metodo_importacion_display }}</td>
+                    <td style="text-align:right;">${{ contenedor.calcular_costo_total|floatformat:2|intcomma }}</td>
+                    <td style="text-align:right;">
+                        <form method="post" action="{% url 'precio_contenedor_editar' contenedor.pk %}" style="display:flex; gap:8px; justify-content:flex-end;">
+                            {% csrf_token %}
+                            <label class="visually-hidden" for="precio-{{ contenedor.pk }}">Precio USD de {{ contenedor.numero_contenedor }}</label>
+                            <input id="precio-{{ contenedor.pk }}" class="custom-input" type="number" name="precio_venta_usd"
+                                   min="0" step="0.01" value="{{ contenedor.precio_venta_usd|default_if_none:'' }}"
+                                   style="max-width:140px;">
+                            <button type="submit" class="btn-primary-custom" style="padding:6px 10px;">Guardar</button>
+                        </form>
+                    </td>
+                    <td style="text-align:right; color:{% if contenedor.calcular_margen > 0 %}var(--success){% else %}var(--warning){% endif %};">
+                        ${{ contenedor.calcular_margen|floatformat:2|intcomma }}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center py-4">No hay contenedores activos.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include '_partials/pagination.html' with page=page_obj %}
+</section>
+{% endblock %}

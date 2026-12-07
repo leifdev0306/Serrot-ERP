@@ -3,6 +3,9 @@
     <nav>
         <a href="{% url 'dashboard' %}"><i class="fa-solid fa-house"></i><span>Inicio</span></a>
         <a href="{% url 'contenedores_lista' %}"><i class="fa-solid fa-box"></i><span>Contenedores</span></a>
+        {% if es_admin %}
+        <a href="{% url 'precios_contenedores' %}"><i class="fa-solid fa-tags"></i><span>Precios y ganancias</span></a>
+        {% endif %}
         <a href="{% url 'ordenes_list' %}"><i class="fa-solid fa-file-invoice"></i><span>Órdenes</span></a>
         <a href="{% url 'pagos_pendientes' %}"><i class="fa-solid fa-money-bill-transfer"></i><span>Pagos</span></a>
         <a href="{% url 'caja_lista' %}"><i class="fa-solid fa-vault"></i><span>Caja</span></a>
@@ -11,6 +14,15 @@
         <a href="{% url 'logistica_inbox' %}"><i class="fa-solid fa-clipboard-check"></i><span>Logística</span></a>
         <a href="{% url 'manifiestos_list' %}"><i class="fa-solid fa-file-contract"></i><span>Manifiestos</span></a>
         <a href="{% url 'incidencias_list' %}"><i class="fa-solid fa-triangle-exclamation"></i><span>Incidencias</span></a>
+        {% if puede_importar_excel %}
         <a href="{% url 'excel_importar' %}"><i class="fa-solid fa-file-excel"></i><span>Importar Excel</span></a>
+        {% endif %}
+        {% if puede_ver_usuarios %}
+        <div style="margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border-subtle);">
+            <a href="{% url 'usuarios_list' %}" class="{% if request.resolver_match.url_name and 'usuario' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fa-solid fa-users-gear"></i><span>Usuarios</span>
+            </a>
+        </div>
+        {% endif %}
     </nav>
 </aside>

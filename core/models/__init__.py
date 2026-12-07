@@ -18,6 +18,7 @@ from .contenedores import Contenedor, PrecioHistorial, Incidencia
 from .pagos import Pago, PagoOrden, PagoAuditoria
 from .caja import CuentaEmpresa, MovimientoCaja, CierreCaja
 from .usuarios import PerfilUsuario
+from .fichas_costo import ControlFiscalONAT, FichaCosto, ParametroFiscal
 
 __all__ = [
     'TimeStampedModel', 'SoftDeleteModel',
@@ -27,4 +28,6 @@ __all__ = [
     'Pago', 'PagoOrden', 'PagoAuditoria',
     'CuentaEmpresa', 'MovimientoCaja', 'CierreCaja',
     'PerfilUsuario',
+    'ParametroFiscal', 'ControlFiscalONAT',
+    'FichaCosto',
 ]

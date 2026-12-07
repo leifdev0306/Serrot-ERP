@@ -14,7 +14,7 @@ from django.utils.http import urlencode
 from core.decorators import role_required
 from core.forms import PagoCatalogoForm
 from core.models import Contenedor, Credito, Pago, SaldoAFavor, TasaCambio
-from core.services import aplicar_pago_a_contenedor, aplicar_pago_auto, usar_credito
+from core.services import aplicar_pago_a_contenedor, aplicar_pago_auto, usar_credito, usd_a_eur
 
 
 MODOS_VALIDOS = ('AUTO', 'DEPOSITO', 'SALDO', 'TOTAL', 'GASTO_EXTRA')
@@ -160,7 +160,10 @@ def nuevo_pago(request):
                         )
                         usar_credito(
                             credito,
-                            max(data['monto_presupuesto'], data['_suma']),
+                            usd_a_eur(
+                                max(data['monto_presupuesto'], data['_suma']),
+                                tasa.eur_usd,
+                            ),
                             referencia=data.get('numero_referencia', ''),
                             notas=data.get('notas', ''),
                         )
@@ -274,7 +277,9 @@ def nuevo_pago(request):
     context = _catalogo_context(mode, search, request.GET.get('page', 1))
     context.update({
         'form': form,
-        'creditos': Credito.objects.filter(activo=True).select_related('proveedor'),
+        'creditos': Credito.objects.filter(
+            es_principal=True, activo=True,
+        ).select_related('proveedor'),
         'tasa': TasaCambio.actual(),
         'initial_container_id': initial_container_id,
         'initial_budget': request.POST.get('monto_presupuesto', '') if request.method == 'POST' else '',

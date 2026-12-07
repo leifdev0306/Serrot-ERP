@@ -8,6 +8,7 @@ from django.test import TestCase
 from core.models import (
     Cliente, Contenedor, Credito, CuentaEmpresa, MovimientoCaja,
     Naviera, Orden, Pago, Producto, Proveedor,
+    TasaCambio,
 )
 from core.services import aplicar_pago_a_contenedor, usar_credito
 
@@ -141,3 +142,18 @@ class InvariantsTest(TestCase):
         self.contenedor.transicionar_a('TRANSITO')
         self.assertEqual(self.contenedor.estado, 'TRANSITO')
         self.assertEqual(self.contenedor.estado_al_momento, '')
+
+    def test_precio_venta_eur_se_fija_en_usd_al_cerrar(self):
+        tasa = TasaCambio.objects.create(
+            fecha=date.today(),
+            eur_usd=Decimal('1.1000'),
+        )
+        self.contenedor.estado = 'NACIONALIZADO'
+        self.contenedor.precio_venta_eur = Decimal('100.00')
+        self.contenedor.save(update_fields=['estado', 'precio_venta_eur'])
+
+        self.contenedor.transicionar_a('CERRADO')
+
+        self.contenedor.refresh_from_db()
+        self.assertEqual(self.contenedor.precio_venta_usd, Decimal('110.00'))
+        self.assertEqual(self.contenedor.tasa_cambio_cierre, tasa.eur_usd)

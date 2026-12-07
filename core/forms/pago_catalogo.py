@@ -4,7 +4,8 @@ from decimal import Decimal, InvalidOperation
 from django import forms
 from django.db.models import Sum
 
-from core.models import Contenedor, Credito, Pago, SaldoAFavor
+from core.models import Contenedor, Credito, Pago, SaldoAFavor, TasaCambio
+from core.services.creditos import usd_a_eur
 
 
 CENT = Decimal('0.01')
@@ -154,16 +155,26 @@ class PagoCatalogoForm(forms.Form):
         if data.get('metodo_pago') == 'CREDITO':
             credit_id = data.get('credito_id')
             if not credit_id:
-                raise forms.ValidationError('Debes seleccionar un crédito.')
+                raise forms.ValidationError('No se pudo identificar la línea de crédito principal.')
             try:
-                credit = Credito.objects.get(pk=credit_id, activo=True)
+                credit = Credito.objects.get(
+                    pk=credit_id,
+                    es_principal=True,
+                    activo=True,
+                )
             except Credito.DoesNotExist:
-                raise forms.ValidationError('Crédito no encontrado o inactivo.')
+                raise forms.ValidationError('La línea de crédito principal no está disponible.')
+            tasa = TasaCambio.actual()
+            if not tasa or tasa.eur_usd <= 0:
+                raise forms.ValidationError(
+                    'Registra una tasa EUR/USD válida antes de pagar con crédito.'
+                )
             available = credit.monto_disponible()
-            monto_credito = max(budget, total)
+            monto_credito = usd_a_eur(max(budget, total), tasa.eur_usd)
             if available < monto_credito:
                 raise forms.ValidationError(
-                    f'Crédito insuficiente. Disponible: ${available}, requerido: ${monto_credito}.'
+                    f'Crédito insuficiente. Disponible: €{available}, '
+                    f'requerido: €{monto_credito} al cambio vigente.'
                 )
         elif data.get('metodo_pago') == 'SALDO_FAVOR':
             available = SaldoAFavor.total_disponible()

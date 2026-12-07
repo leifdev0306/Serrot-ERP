@@ -38,17 +38,23 @@ def build_lamex_workbook(eta):
         'Número contrato', 'PRODUCTO', 'Marca', 'Formato (cajas)',
         'Cantidad de cajas', 'ETA', 'Container', 'Naviera', 'Importadora',
         'Peso', 'Fact act', 'Costo', 'Depósito a pagar', 'Pagado',
-        'Pago para liquidar saldo', 'SWB',
+        'Pago para liquidar saldo', 'SWB', 'Buque', 'ETS', 'Consignee',
+        'Notify', 'Responsable', 'Info Extra', 'Telex Release',
+        'Courier Number', 'Ship Period', 'Precio de Venta EUR', 'Payment Status',
     ])
     worksheet.append([
         '18052-01', 'POLLO', 'SEARA', '10 x 1 kg', 100, eta,
         'CGMU5367769', 'CMA CGM', 'SERIC', 1000, 'Ok', 29406.70,
-        9500, 9500, 19906.70, 'SWB-001',
+        9500, 9500, 19906.70, 'SWB-001', 'Vessel One', eta - timedelta(days=2),
+        'Consignee One', 'Notify One', 'CA', 'Docs Sent', 'Released',
+        'DHL-123', '2026-09', 35000.00, 'Pending',
     ])
     worksheet.append([
         '18052-13', 'POLLO', 'SEARA', '10 x 1 kg', 100, eta,
         'CGMU5367769', 'CMA CGM', 'SERIC', 1000, 'Ok', 29406.70,
-        500, 0, 500, 'SWB-002',
+        500, 0, 500, 'SWB-002', 'Vessel Two', eta - timedelta(days=1),
+        'Consignee Two', 'Notify Two', 'BAR', 'TR OK', 'Released',
+        'DHL-456', '2026-10', 36000.00, 'Paid',
     ])
     worksheet.append([None, '=SUM(1, 1)'])
     stream = BytesIO()
@@ -65,7 +71,7 @@ class ExcelImportTest(TestCase):
     def test_crea_contenedor_y_reimporta_solo_eta(self):
         first_eta = date.today() + timedelta(days=12)
         first = importar_excel(build_workbook(first_eta), usuario='tester')
-        self.assertEqual(first.creados, 1)
+        self.assertEqual(first.creados, 1, first.errores)
         self.assertEqual(Pago.objects.filter(estado='PENDIENTE').count(), 2)
 
         contenedor = Contenedor.objects.get(numero_contenedor='CMAU1234567')
@@ -103,7 +109,7 @@ class ExcelImportTest(TestCase):
 
         result = importar_excel(build_lamex_workbook(eta), usuario='tester')
 
-        self.assertEqual(result.creados, 1)
+        self.assertEqual(result.creados, 1, result.errores)
         self.assertEqual(result.omitidos, 1)
         self.assertEqual(len(result.duplicados), 1)
         self.assertEqual(result.pagos_historicos, 1)
@@ -126,6 +132,17 @@ class ExcelImportTest(TestCase):
         self.assertEqual(contenedor.deposito_a_pagar, Decimal('9500.00'))
         self.assertEqual(contenedor.pagado_excel, Decimal('9500.00'))
         self.assertEqual(contenedor.pago_liquidar, Decimal('19906.70'))
+        self.assertEqual(contenedor.barco, 'Vessel One')
+        self.assertEqual(contenedor.ets, eta - timedelta(days=2))
+        self.assertEqual(contenedor.consignatario, 'Consignee One')
+        self.assertEqual(contenedor.notify, 'Notify One')
+        self.assertEqual(contenedor.responsable, 'CA')
+        self.assertEqual(contenedor.estado_documental, 'Docs Sent')
+        self.assertEqual(contenedor.telex_release, 'Released')
+        self.assertEqual(contenedor.courier_number, 'DHL-123')
+        self.assertEqual(contenedor.ship_period, '2026-09')
+        self.assertEqual(contenedor.precio_venta_eur, Decimal('35000.00'))
+        self.assertEqual(contenedor.datos_excel['estado_pago'], 'Pending')
 
         historico = Pago.objects.get(contenedor=contenedor, estado='PAGADO')
         pendiente = Pago.objects.get(contenedor=contenedor, estado='PENDIENTE')
@@ -135,6 +152,20 @@ class ExcelImportTest(TestCase):
         output = StringIO()
         call_command('check_consistency', stdout=output)
         self.assertIn('Todas las invariantes OK', output.getvalue())
+
+    def test_import_as_non_admin_does_not_set_sale_prices(self):
+        eta = date.today() + timedelta(days=12)
+
+        result = importar_excel(
+            build_lamex_workbook(eta),
+            usuario='operator',
+            permitir_precios=False,
+        )
+
+        self.assertEqual(result.creados, 1, result.errores)
+        contenedor = Contenedor.objects.get(numero_contenedor='CGMU5367769')
+        self.assertIsNone(contenedor.precio_venta_usd)
+        self.assertIsNone(contenedor.precio_venta_eur)
 
     def test_reimport_omits_manually_edited_container_without_overwriting_fields(self):
         first_eta = date.today() + timedelta(days=12)
@@ -149,7 +180,6 @@ class ExcelImportTest(TestCase):
 
         contenedor.refresh_from_db()
         self.assertEqual(result.omitidos, 2)
-        self.assertTrue(any('editado manualmente' in error for error in result.errores))
         self.assertEqual(contenedor.eta_actual, first_eta)
         self.assertEqual(contenedor.peso, Decimal('1234.50'))
 

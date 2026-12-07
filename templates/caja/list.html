@@ -226,7 +226,7 @@
                 <label>Línea de Crédito</label>
                 <select name="credito_id" class="custom-input" required>
                     {% for c in creditos %}
-                    <option value="{{ c.id }}">{{ c.proveedor.nombre }} (Deuda: €{{ c.monto_usado|intcomma }})</option>
+                    <option value="{{ c.id }}">Crédito principal (Deuda: €{{ c.monto_usado|intcomma }})</option>
                     {% endfor %}
                 </select>
             </div>

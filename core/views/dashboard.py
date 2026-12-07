@@ -27,7 +27,7 @@ def dashboard(request):
         estado='PAGADO', fecha_pago__gte=primer_dia_mes,
     ).aggregate(t=Sum('monto_usd'))['t'] or Decimal('0')
 
-    credito_disponible = sum((c.monto_disponible() for c in Credito.objects.filter(activo=True)), Decimal('0'))
+    credito_disponible = Credito.obtener_linea_principal().monto_disponible()
     caja_total = sum((c.saldo_actual() for c in CuentaEmpresa.objects.filter(activa=True)), Decimal('0'))
 
     detenidos = Contenedor.objects.filter(archivado=False, estado='DETENIDO')[:10]

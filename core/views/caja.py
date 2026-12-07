@@ -20,7 +20,9 @@ def caja_list(request):
         try:
             credito_id = int(request.POST.get('credito_id'))
             monto = Decimal(request.POST.get('monto', '0'))
-            credito = Credito.objects.get(pk=credito_id, activo=True)
+            credito = Credito.objects.get(
+                pk=credito_id, es_principal=True, activo=True,
+            )
             
             reponer_credito(
                 credito, monto, 
@@ -47,10 +49,11 @@ def caja_list(request):
     egresos_mes = MovimientoCaja.objects.filter(tipo='EGRESO', fecha__gte=primer_dia).aggregate(t=Sum('monto'))['t'] or Decimal('0')
 
     # 3. Datos de la Línea de Crédito (Fija de 200,000 EUR)
-    creditos_activos = Credito.objects.filter(activo=True)
-    credito_total = sum((c.monto_otorgado for c in creditos_activos), Decimal('0'))
-    credito_usado = sum((c.monto_usado for c in creditos_activos), Decimal('0'))
-    credito_disponible = credito_total - credito_usado
+    credito = Credito.obtener_linea_principal()
+    creditos_activos = Credito.objects.filter(pk=credito.pk, activo=True)
+    credito_total = credito.monto_otorgado
+    credito_usado = credito.monto_usado
+    credito_disponible = credito.monto_disponible()
     
     # Trazas de los últimos movimientos de crédito
     trazas_credito = MovimientoCredito.objects.select_related('credito', 'credito__proveedor').order_by('-fecha_creacion')[:15]

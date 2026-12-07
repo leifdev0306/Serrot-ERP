@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% block title %}Editar {{ usuario.username }} · SERROT{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1><i class="fa-solid fa-user-pen" style="color: var(--accent-primary);"></i> Editar usuario</h1>
+        <p class="muted">{{ usuario.username }}</p>
+    </div>
+    <a href="{% url 'usuarios_list' %}" class="btn-mini"><i class="fa-solid fa-arrow-left"></i> Volver</a>
+</div>
+
+<form method="post" class="dash-section" style="max-width: 600px; padding: 32px;">
+    {% csrf_token %}
+    {% if form.errors %}<div role="alert">{{ form.errors }}</div>{% endif %}
+
+    <div class="field-enhanced">
+        <label for="{{ form.username.id_for_label }}">Usuario</label>
+        <div class="input-with-icon">
+            <i class="fa-solid fa-user"></i>
+            {{ form.username }}
+        </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+        <div class="field-enhanced">
+            <label for="{{ form.first_name.id_for_label }}">Nombre</label>
+            {{ form.first_name }}
+        </div>
+        <div class="field-enhanced">
+            <label for="{{ form.last_name.id_for_label }}">Apellido</label>
+            {{ form.last_name }}
+        </div>
+    </div>
+
+    <div class="field-enhanced">
+        <label for="{{ form.email.id_for_label }}">Email</label>
+        <div class="input-with-icon">
+            <i class="fa-solid fa-envelope"></i>
+            {{ form.email }}
+        </div>
+    </div>
+
+    <div class="field-enhanced">
+        <label for="{{ form.rol.id_for_label }}">Rol</label>
+        {{ form.rol }}
+    </div>
+
+    <div class="field-enhanced">
+        <label for="{{ form.password.id_for_label }}">Nueva contraseña (opcional)</label>
+        <div class="input-with-icon">
+            <i class="fa-solid fa-key"></i>
+            {{ form.password }}
+        </div>
+        <p style="font-size: 11px; color: var(--text-tertiary); margin-top: 4px;">Dejar en blanco para no cambiar la contraseña actual.</p>
+    </div>
+
+    <div class="field-enhanced" style="display: flex; align-items: center; gap: 10px; padding: 12px; background: var(--bg-surface-2); border-radius: 8px;">
+        {{ form.is_active }}
+        <label for="{{ form.is_active.id_for_label }}" style="margin: 0; font-size: 13px; font-weight: 600;">Usuario activo (puede iniciar sesión)</label>
+    </div>
+
+    <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 24px;">
+        <a href="{% url 'usuarios_list' %}" class="btn-mini">Cancelar</a>
+        <button type="submit" class="btn-primary-custom"><i class="fa-solid fa-check"></i> Guardar cambios</button>
+    </div>
+</form>
+{% endblock %}

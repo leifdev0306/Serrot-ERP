@@ -39,7 +39,11 @@ def importar_excel_view(request):
 
         try:
             with open(full_path, 'rb') as f:
-                result = importar_excel(f, usuario=request.user.username)
+                result = importar_excel(
+                    f,
+                    usuario=request.user.username,
+                    permitir_precios=request.user.perfil.rol == 'ADMIN',
+                )
 
             # Limpieza
             _limpiar_temporal(request, full_path)

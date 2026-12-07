@@ -4,12 +4,13 @@ from datetime import date
 from decimal import Decimal
 
 from django.contrib.auth.models import User
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 
 from core.forms import PagoCatalogoForm
 from core.models import (
     Contenedor, Credito, MovimientoCredito, Naviera, Orden, Pago, PerfilUsuario,
-    Producto, Proveedor, SaldoAFavor,
+    Producto, Proveedor, SaldoAFavor, TasaCambio,
 )
 
 
@@ -45,6 +46,17 @@ class PagoCatalogoTest(TestCase):
             monto_usd=Decimal(monto),
         )
 
+    def crear_credito_principal(self, disponible, tasa='1.0000'):
+        credit = Credito.obtener_linea_principal()
+        credit.monto_otorgado = Decimal('200000.00')
+        credit.monto_usado = credit.monto_otorgado - Decimal(disponible)
+        credit.save(update_fields=['monto_otorgado', 'monto_usado'])
+        TasaCambio.objects.update_or_create(
+            fecha=date.today(),
+            defaults={'eur_usd': Decimal(tasa)},
+        )
+        return credit
+
     def form_data(self, container, amount, budget='100.00', mode='AUTO', **extra):
         data = {
             'monto_presupuesto': budget,
@@ -58,6 +70,20 @@ class PagoCatalogoTest(TestCase):
         }
         data.update(extra)
         return data
+
+    def test_credito_principal_es_unico_y_tiene_limite_fijo(self):
+        first = Credito.obtener_linea_principal()
+        second = Credito.obtener_linea_principal()
+
+        self.assertEqual(first.pk, second.pk)
+        self.assertEqual(first.monto_otorgado, Decimal('200000.00'))
+        self.assertEqual(Credito.objects.filter(es_principal=True).count(), 1)
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Credito.objects.filter(pk=first.pk).update(
+                    monto_otorgado=Decimal('199999.99'),
+                )
 
     def test_form_accepts_budget_rounding_tolerance_only(self):
         container = self.crear_contenedor()
@@ -111,6 +137,7 @@ class PagoCatalogoTest(TestCase):
         self.assertEqual(response.context['total_resultados'], 21)
         self.assertEqual(len(response.context['page_obj']), 20)
         self.assertNotContains(response, 'CAT-NO-DEPOSIT')
+        self.assertContains(response, 'Producto catálogo')
         self.assertEqual(partial.status_code, 200)
         self.assertEqual(partial.context['total_resultados'], 21)
         self.assertEqual(len(partial.context['page_obj']), 1)
@@ -169,11 +196,7 @@ class PagoCatalogoTest(TestCase):
     def test_credit_payment_records_usage_once(self):
         container = self.crear_contenedor()
         self.crear_pendiente(container, 'DEPOSITO', '20.00')
-        credit = Credito.objects.create(
-            proveedor=self.proveedor,
-            monto_otorgado=Decimal('50.00'),
-            fecha_apertura=date.today(),
-        )
+        credit = self.crear_credito_principal('200000.00', '2.0000')
         self.client.force_login(self.user)
         data = self.form_data(
             container,
@@ -187,8 +210,24 @@ class PagoCatalogoTest(TestCase):
 
         self.assertRedirects(response, '/pagos/')
         credit.refresh_from_db()
-        self.assertEqual(credit.monto_usado, Decimal('10.00'))
+        self.assertEqual(credit.monto_usado, Decimal('5.00'))
         self.assertEqual(MovimientoCredito.objects.filter(credito=credit, tipo='USO').count(), 1)
+
+    def test_credito_compara_disponible_eur_con_pago_usd_al_cambio_vigente(self):
+        container = self.crear_contenedor()
+        self.crear_pendiente(container, 'DEPOSITO', '20.00')
+        credit = self.crear_credito_principal('4.99', '2.0000')
+
+        form = PagoCatalogoForm(self.form_data(
+            container,
+            '10.00',
+            budget='10.00',
+            metodo_pago='CREDITO',
+            credito_id=credit.pk,
+        ))
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('Crédito insuficiente.', str(form.errors))
 
     def test_budget_excess_creates_auditable_favorable_balance(self):
         container = self.crear_contenedor()
@@ -237,11 +276,7 @@ class PagoCatalogoTest(TestCase):
     def test_credit_budget_draws_the_excess_that_becomes_favorable_balance(self):
         container = self.crear_contenedor()
         self.crear_pendiente(container, 'DEPOSITO', '80.00')
-        credit = Credito.objects.create(
-            proveedor=self.proveedor,
-            monto_otorgado=Decimal('100.00'),
-            fecha_apertura=date.today(),
-        )
+        credit = self.crear_credito_principal('200000.00')
         self.client.force_login(self.user)
 
         response = self.client.post('/pagos/nuevo/', self.form_data(
@@ -260,11 +295,7 @@ class PagoCatalogoTest(TestCase):
     def test_invalid_post_keeps_assignments_for_correction(self):
         container = self.crear_contenedor()
         self.crear_pendiente(container, 'DEPOSITO', '20.00')
-        credit = Credito.objects.create(
-            proveedor=self.proveedor,
-            monto_otorgado=Decimal('5.00'),
-            fecha_apertura=date.today(),
-        )
+        credit = self.crear_credito_principal('5.00')
         self.client.force_login(self.user)
 
         response = self.client.post('/pagos/nuevo/', self.form_data(

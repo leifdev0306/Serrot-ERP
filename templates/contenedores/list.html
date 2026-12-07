@@ -3,7 +3,9 @@
 {% block content %}
 <div class="page-header">
     <h1><i class="fa-solid fa-box"></i> Contenedores</h1>
+    {% if puede_crear_contenedor %}
     <a href="{% url 'contenedor_nuevo' %}" class="btn-amber"><i class="fa-solid fa-plus"></i> Nuevo</a>
+    {% endif %}
 </div>
 
 <div class="filter-bar">
@@ -48,6 +50,7 @@
             <th>Nº</th>
             <th>Orden</th>
             <th>Proveedor</th>
+            <th>Producto</th>
             <th>ETA</th>
             <th>Estado</th>
             <th>Factura</th>
@@ -61,6 +64,7 @@
             <td><strong>{{ c.numero_contenedor }}</strong></td>
             <td>{{ c.orden.numero }}</td>
             <td>{{ c.proveedor.nombre }}</td>
+            <td>{{ c.producto.nombre }}</td>
             <td>{{ c.eta_actual|date:"d M"|default:"—" }}</td>
             <td><span class="badge-{{ c.estado|lower }}">{{ c.get_estado_display }}</span></td>
             <td>${{ c.valor_factura_usd|floatformat:2 }}</td>
@@ -74,7 +78,7 @@
             <td><a href="{% url 'contenedor_detalle' c.id %}" class="btn-mini">Ver</a></td>
         </tr>
         {% empty %}
-        <tr><td colspan="8"><div class="empty-state">No hay contenedores.</div></td></tr>
+        <tr><td colspan="9"><div class="empty-state">No hay contenedores.</div></td></tr>
         {% endfor %}
     </tbody>
 </table>

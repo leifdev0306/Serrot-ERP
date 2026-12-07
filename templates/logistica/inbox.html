@@ -418,29 +418,6 @@
 .excel-input.missing {
     border-bottom: 2px solid var(--warning);
 }
-.excel-input.price-input {
-    color: var(--warning);
-    font-weight: 800;
-    font-size: 14px;
-    text-shadow: 0 0 10px rgba(245, 158, 11, .3);
-}
-.excel-input.saved.price-input {
-    color: var(--success);
-    text-shadow: none;
-}
-.excel-input.error.price-input {
-    color: var(--danger);
-    text-shadow: none;
-}
-[data-theme="light"] .excel-input.price-input {
-    color: var(--warning);
-}
-[data-theme="light"] .excel-input.saved.price-input {
-    color: var(--success);
-}
-[data-theme="light"] .excel-input.error.price-input {
-    color: var(--danger);
-}
 .docs-complete-input {
     cursor: pointer;
 }
@@ -491,6 +468,9 @@
         <a href="{% url 'logistica_inbox' %}" class="active" aria-current="page"><i class="fa-solid fa-clipboard-check"></i> Logística</a>
         <a href="{% url 'pagos_pendientes' %}"><i class="fa-solid fa-money-bill-transfer"></i> Pagos</a>
         <a href="{% url 'finanzas_resumen' %}"><i class="fa-solid fa-chart-line"></i> Finanzas</a>
+        {% if es_admin %}
+        <a href="{% url 'precios_contenedores' %}"><i class="fa-solid fa-tags"></i> Precios y ganancias</a>
+        {% endif %}
     </div>
 </nav>
 
@@ -542,7 +522,6 @@
             <col style="width:80px">
             <col style="width:90px">
             <col style="width:100px">
-            <col style="width:100px">
             <col style="width:106px">
             <col style="width:60px">
             <col>
@@ -558,7 +537,6 @@
                 <th><i class="fa-solid fa-calendar-days"></i> ETA</th>
                 <th><i class="fa-solid fa-boxes-stacked"></i> Cajas</th>
                 <th><i class="fa-solid fa-weight-hanging"></i> Peso (kg)</th>
-                <th><i class="fa-solid fa-dollar-sign"></i> Precio venta</th>
                 <th><i class="fa-solid fa-file-invoice"></i> SWB</th>
                 <th><i class="fa-solid fa-file-lines"></i> Manifiesto</th>
                 <th><i class="fa-solid fa-folder-open"></i> Docs OK</th>
@@ -599,34 +577,27 @@
                            value="{{ c.peso|default_if_none:'' }}" placeholder="0.00">
                 </td>
                 <td>
-                    <input type="number" min="0" step="0.01" class="excel-input price-input" data-col="3"
-                           data-campo="precio_venta_usd"
-                           data-saved-value="{{ c.precio_venta_usd|default_if_none:'' }}"
-                           aria-label="Precio de venta de {{ c.numero_contenedor }}"
-                           value="{{ c.precio_venta_usd|default_if_none:'' }}" placeholder="0.00">
-                </td>
-                <td>
-                    <input type="text" class="excel-input {% if not c.swb %}missing{% endif %}" data-col="4"
+                    <input type="text" class="excel-input {% if not c.swb %}missing{% endif %}" data-col="3"
                            data-campo="swb" data-saved-value="{{ c.swb }}"
                            aria-label="SWB de {{ c.numero_contenedor }}"
                            value="{{ c.swb }}" placeholder="Requerido">
                 </td>
                 <td>
-                    <input type="text" class="excel-input" data-col="5" data-campo="numero_manifiesto"
+                    <input type="text" class="excel-input" data-col="4" data-campo="numero_manifiesto"
                            data-saved-value="{{ c.numero_manifiesto }}"
                            aria-label="Manifiesto de {{ c.numero_contenedor }}"
                            value="{{ c.numero_manifiesto }}" placeholder="—">
                 </td>
                 <td class="text-center">
                     <input id="docs-complete-{{ c.id }}" type="checkbox"
-                           class="custom-checkbox docs-complete-input" data-col="6"
+                           class="custom-checkbox docs-complete-input" data-col="5"
                            data-campo="documentos_completos"
                            data-saved-value="{{ c.documentos_completos|yesno:'true,false' }}"
                            aria-label="Documentos completos de {{ c.numero_contenedor }}"
                            {% if c.documentos_completos %}checked{% endif %}>
                 </td>
                 <td>
-                    <input id="docs-note-{{ c.id }}" type="text" class="excel-input" data-col="7"
+                    <input id="docs-note-{{ c.id }}" type="text" class="excel-input" data-col="6"
                            data-campo="documentos_faltantes_nota"
                            data-saved-value="{{ c.documentos_faltantes_nota }}"
                            aria-label="Documento faltante de {{ c.numero_contenedor }}"
@@ -643,7 +614,7 @@
             </tr>
         {% empty %}
             <tr>
-                <td colspan="10" class="text-center py-5 text-muted">
+                <td colspan="9" class="text-center py-5 text-muted">
                     No hay contenedores que mostrar.
                 </td>
             </tr>
@@ -776,7 +747,7 @@ function generarFacturas() {
                 var normalizedValue = String(value);
                 if (
                     input.type === 'number' && !normalizedValue
-                    && ['cantidad_cajas', 'peso', 'precio_venta_usd'].includes(field)
+                    && ['cantidad_cajas', 'peso'].includes(field)
                 ) {
                     normalizedValue = '';
                 } else if (input.type === 'number' && !normalizedValue) {

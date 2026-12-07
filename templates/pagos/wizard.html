@@ -389,7 +389,7 @@
                     <option value="">— Selecciona —</option>
                     {% for credit in creditos %}
                     <option value="{{ credit.id }}" {% if form.credito_id.value|stringformat:"s" == credit.id|stringformat:"s" %}selected{% endif %}>
-                        {{ credit.proveedor.nombre }} · Disponible ${{ credit.monto_disponible|floatformat:2 }}
+                        Crédito principal · Disponible €{{ credit.monto_disponible|floatformat:2 }}
                     </option>
                     {% endfor %}
                 </select>

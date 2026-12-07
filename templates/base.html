@@ -43,7 +43,7 @@
                         <i class="fa-solid fa-vault"></i> ${{ caja_total|floatformat:2 }}
                     </span>
                     <span class="pill-badge credit" title="Crédito disponible">
-                        <i class="fa-solid fa-credit-card"></i> ${{ credito_total|floatformat:2 }}
+                        <i class="fa-solid fa-credit-card"></i> €{{ credito_total|floatformat:2 }}
                     </span>
                     <a href="{% url 'pago_nuevo' %}" class="btn-primary-custom">
                         <i class="fa-solid fa-plus"></i> Pagar

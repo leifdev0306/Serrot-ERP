@@ -89,7 +89,6 @@ def logistica_edit_full(request, pk):
         'deposito_a_pagar': ('decimal', 14),
         'pagado_excel': ('decimal', 14),
         'pago_liquidar': ('decimal', 14),
-        'precio_venta_usd': ('decimal', 14),
         'documentos_completos': ('boolean', None),
         'documentos_faltantes_nota': ('text', 10000),
     }
@@ -112,7 +111,7 @@ def logistica_edit_full(request, pk):
                 )
             parsed = value
         elif value in (None, ''):
-            parsed = None if field in ('cantidad_cajas', 'peso', 'precio_venta_usd') else Decimal('0')
+            parsed = None if field in ('cantidad_cajas', 'peso') else Decimal('0')
         else:
             try:
                 parsed = Decimal(str(value))

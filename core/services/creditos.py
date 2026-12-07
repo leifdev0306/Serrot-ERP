@@ -1,6 +1,18 @@
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from django.db import transaction
 from core.models import Credito, MovimientoCredito
+
+
+def usd_a_eur(monto_usd: Decimal, eur_usd: Decimal) -> Decimal:
+    """Convierte USD a EUR usando la tasa expresada como 1 EUR = X USD."""
+    try:
+        rate = Decimal(str(eur_usd))
+        amount = Decimal(str(monto_usd))
+        if not rate.is_finite() or rate <= 0 or not amount.is_finite() or amount < 0:
+            raise ValueError('La tasa y el monto deben ser válidos.')
+        return (amount / rate).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    except (InvalidOperation, TypeError) as exc:
+        raise ValueError('La tasa EUR/USD o el monto no son válidos.') from exc
 
 
 def usar_credito(credito: Credito, monto: Decimal, *, referencia: str = '', notas: str = '') -> MovimientoCredito:

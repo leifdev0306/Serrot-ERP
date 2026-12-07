@@ -94,3 +94,11 @@ class ServicioPagoTest(TestCase):
     def test_monto_negativo_falla(self):
         with self.assertRaises(ValueError):
             aplicar_pago_a_contenedor(self.cont, 'DEPOSITO', Decimal('-100'))
+
+    def test_costo_total_aplica_arancel_a_los_dos_metodos_de_importacion(self):
+        self.assertEqual(self.cont.costo_arancel, Decimal('60.00'))
+        self.assertEqual(self.cont.calcular_costo_total(), Decimal('1060.00'))
+
+        self.cont.metodo_importacion = 'MIPYME_DIRECTA'
+        self.assertEqual(self.cont.costo_arancel, Decimal('60.00'))
+        self.assertEqual(self.cont.calcular_costo_total(), Decimal('1060.00'))

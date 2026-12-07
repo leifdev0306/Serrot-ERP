@@ -12,7 +12,7 @@ from core.models import Contenedor
 def manifiestos_list(request):
     qs = Contenedor.objects.filter(
         archivado=False, estado='ARRIBADO',
-    ).select_related('orden', 'proveedor').order_by('-eta_actual')
+    ).select_related('orden', 'proveedor', 'producto').order_by('-eta_actual')
     page_obj = Paginator(qs, 25).get_page(request.GET.get('page'))
     extra_qs = urlencode({key: value for key, value in request.GET.items() if key != 'page'})
     return render(request, 'manifiestos/list.html', {

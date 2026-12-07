@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block title %}Nuevo usuario · SERROT{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1><i class="fa-solid fa-user-plus" style="color: var(--accent-primary);"></i> Nuevo usuario</h1>
+        <p class="muted">Crea una cuenta y asígnale un rol</p>
+    </div>
+    <a href="{% url 'usuarios_list' %}" class="btn-mini"><i class="fa-solid fa-arrow-left"></i> Volver</a>
+</div>
+
+<form method="post" class="dash-section" style="max-width: 600px; padding: 32px;">
+    {% csrf_token %}
+    {% if form.errors %}<div role="alert">{{ form.errors }}</div>{% endif %}
+
+    <div class="field-enhanced">
+        <label for="{{ form.username.id_for_label }}">Usuario <span class="required">*</span></label>
+        <div class="input-with-icon">
+            <i class="fa-solid fa-user"></i>
+            {{ form.username }}
+        </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+        <div class="field-enhanced">
+            <label for="{{ form.first_name.id_for_label }}">Nombre</label>
+            {{ form.first_name }}
+        </div>
+        <div class="field-enhanced">
+            <label for="{{ form.last_name.id_for_label }}">Apellido</label>
+            {{ form.last_name }}
+        </div>
+    </div>
+
+    <div class="field-enhanced">
+        <label for="{{ form.email.id_for_label }}">Email</label>
+        <div class="input-with-icon">
+            <i class="fa-solid fa-envelope"></i>
+            {{ form.email }}
+        </div>
+    </div>
+
+    <div class="field-enhanced">
+        <label for="{{ form.rol.id_for_label }}">Rol <span class="required">*</span></label>
+        {{ form.rol }}
+    </div>
+
+    <div class="field-enhanced">
+        <label for="{{ form.password.id_for_label }}">Contraseña <span class="required">*</span></label>
+        <div class="input-with-icon">
+            <i class="fa-solid fa-lock"></i>
+            {{ form.password }}
+        </div>
+    </div>
+
+    <div class="field-enhanced">
+        <label for="{{ form.password_confirm.id_for_label }}">Confirmar contraseña <span class="required">*</span></label>
+        <div class="input-with-icon">
+            <i class="fa-solid fa-lock"></i>
+            {{ form.password_confirm }}
+        </div>
+    </div>
+
+    <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 24px;">
+        <a href="{% url 'usuarios_list' %}" class="btn-mini">Cancelar</a>
+        <button type="submit" class="btn-primary-custom"><i class="fa-solid fa-check"></i> Crear usuario</button>
+    </div>
+</form>
+{% endblock %}

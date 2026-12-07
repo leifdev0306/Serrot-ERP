@@ -1,162 +1,211 @@
 {% extends 'base.html' %}
 {% load humanize %}
+
 {% block title %}Finanzas · SERROT{% endblock %}
-{% block content %}
-<div class="page-header">
-    <h1><i class="fa-solid fa-chart-line" style="color:var(--accent-primary);"></i> Centro Financiero</h1>
-    <a href="{% url 'export_finanzas_pdf' %}" class="btn-primary-custom">
-        <i class="fa-solid fa-file-pdf"></i> Exportar reporte
-    </a>
-    <form method="get" class="field-enhanced period-filter">
-        <label class="visually-hidden" for="finance-provider">Proveedor</label>
-        <select name="proveedor" id="finance-provider" class="custom-input" onchange="this.form.submit()">
-            <option value="">Todos los proveedores</option>
-            {% for proveedor in proveedores %}
-            <option value="{{ proveedor.pk }}" {% if proveedor_actual == proveedor.pk|stringformat:"s" %}selected{% endif %}>{{ proveedor.nombre }}</option>
-            {% endfor %}
-        </select>
-        <label class="visually-hidden" for="finance-period">Período</label>
-        <select name="periodo" id="finance-period" class="custom-input" onchange="this.form.submit()">
-        <option value="hoy" {% if periodo == 'hoy' %}selected{% endif %}>Hoy</option>
-        <option value="semana" {% if periodo == 'semana' %}selected{% endif %}>Semana</option>
-        <option value="mes" {% if periodo == 'mes' %}selected{% endif %}>Mes</option>
-        <option value="trimestre" {% if periodo == 'trimestre' %}selected{% endif %}>Trimestre</option>
-        <option value="año" {% if periodo == 'año' %}selected{% endif %}>Año</option>
-        </select>
-    </form>
-</div>
-<p class="muted">{{ desde|date:"d M Y" }} → {{ hasta|date:"d M Y" }}</p>
-<div class="kpi-grid finance-kpi-grid">
-    <div class="kpi-card credit finance-credit-card">
-        <div class="kpi-label">Crédito disponible (USD)</div>
-        <div class="kpi-value">${{ credito_disponible|floatformat:2|intcomma }}</div>
-        <div class="kpi-sub">${{ credito_usado|floatformat:2|intcomma }} usado de ${{ credito_total|floatformat:2|intcomma }} otorgado</div>
-        <div class="finance-credit-progress" role="progressbar"
-             aria-label="Porcentaje de crédito utilizado"
-             aria-valuemin="0" aria-valuemax="100"
-             aria-valuenow="{{ credito_porcentaje_barra|floatformat:0 }}">
-            <span style="width:{{ credito_porcentaje_barra }}%;"></span>
-        </div>
-    </div>
-    <div class="kpi-card success">
-        <div class="kpi-label">Saldo a favor</div>
-        <div class="kpi-value">${{ saldo_favor|floatformat:2|intcomma }}</div>
-        <div class="kpi-sub">Excedentes disponibles de pagos anteriores</div>
-    </div>
-    <div class="kpi-card"><div class="kpi-label">Compras</div><div class="kpi-value">${{ compras|floatformat:0|intcomma }}</div></div>
-    <div class="kpi-card success"><div class="kpi-label">Ingresos devengados</div><div class="kpi-value">${{ ingresos_devengados|floatformat:0|intcomma }}</div></div>
-    <div class="kpi-card"><div class="kpi-label">Utilidad</div><div class="kpi-value">${{ utilidad|floatformat:0|intcomma }}</div></div>
-    <div class="kpi-card"><div class="kpi-label">Caja actual</div><div class="kpi-value">${{ caja_total|floatformat:0|intcomma }}</div></div>
-    <div class="kpi-card credit"><div class="kpi-label">En tránsito</div><div class="kpi-value">${{ en_transito|floatformat:0|intcomma }}</div></div>
-</div>
-<div class="finance-chart-grid">
-    <section class="dash-section finance-chart-card">
-        <h2>Ingresos vs. egresos de caja</h2>
-        <div class="finance-chart-wrap"><canvas id="chart-flujo-caja"></canvas></div>
-    </section>
-    <section class="dash-section finance-chart-card">
-        <h2>¿En qué está el dinero?</h2>
-        <div class="finance-chart-wrap finance-doughnut-wrap"><canvas id="chart-dinero"></canvas></div>
-    </section>
-    <section class="dash-section finance-chart-card">
-        <h2>Tendencia de pagos</h2>
-        <div class="finance-chart-wrap"><canvas id="chart-tendencia"></canvas></div>
-    </section>
-</div>
-<div class="row-2">
-    <section class="dash-section">
-        <h2>Ingresos y cobros</h2>
-        <table class="table-contrast">
-            <tr><td>Devengado</td><td>${{ ingresos_devengados|floatformat:2 }}</td></tr>
-            <tr><td>Cobrado</td><td>${{ cobros|floatformat:2 }}</td></tr>
-            <tr><td>Brecha</td><td>${{ brecha|floatformat:2 }}</td></tr>
-        </table>
-        <h2>¿En qué está el dinero?</h2>
-        <p>En tránsito: ${{ en_transito|floatformat:2 }}</p>
-        <p>En aduana: ${{ en_aduana|floatformat:2 }}</p>
-        <p>Nacionalizados: ${{ nacionalizados|floatformat:2 }}</p>
-        <p>Por cobrar: ${{ por_cobrar|floatformat:2 }}</p>
-    </section>
-    <section class="dash-section">
-        <h2>Top proveedores</h2>
-        {% for proveedor in top_proveedores %}<p>{{ proveedor.nombre }} — ${{ proveedor.total|floatformat:2 }}</p>{% empty %}
-        <p class="muted">Sin datos en el período.</p>{% endfor %}
-    </section>
-</div>
-<div class="row-2">
-    <section class="dash-section">
-        <h2><i class="fa-solid fa-fire"></i> Contenedores de mayor costo</h2>
-        <table class="table-contrast">
-            <tbody>
-            {% for contenedor in top_costos %}
-                <tr>
-                    <td><strong>{{ contenedor.numero_contenedor }}</strong><br><small>{{ contenedor.proveedor.nombre }}</small></td>
-                    <td style="text-align:right;"><strong class="text-warning">${{ contenedor.valor_factura_usd|floatformat:2|intcomma }}</strong></td>
-                </tr>
-            {% empty %}
-                <tr><td>Sin contenedores para mostrar.</td></tr>
-            {% endfor %}
-            </tbody>
-        </table>
-    </section>
-</div>
-{{ tendencia|json_script:"tendencia-data" }}
-{{ chart_dinero|json_script:"chart-dinero-data" }}
+
+{% block extra_css %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
-.period-filter { display:flex; flex-direction:row; gap:8px; width:min(520px,100%); margin-bottom:0; }
-.period-filter .custom-input { min-width:0; }
-.finance-kpi-grid { grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); }
-.finance-credit-card { background:linear-gradient(135deg,rgba(168,85,247,.12),transparent); }
-.finance-credit-progress { height:5px; overflow:hidden; margin-top:12px; border-radius:3px; background:var(--bg-surface-3); }
-.finance-credit-progress span { display:block; height:100%; border-radius:inherit; background:var(--credit); }
-.finance-chart-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:20px; margin-bottom:24px; }
-.finance-chart-card { min-width:0; }
-.finance-chart-wrap { position:relative; width:100%; height:260px; }
-.finance-doughnut-wrap { height:280px; }
-@media (max-width: 768px) { .period-filter { width: 100%; } }
+    .finance-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; margin-bottom: 24px; }
+    .chart-container { position: relative; height: 320px; width: 100%; margin-top: 16px; }
+    .kpi-card { padding: 24px; border-radius: 16px; position: relative; overflow: hidden; }
+    .kpi-value { font-size: 32px; font-family: 'JetBrains Mono', monospace; font-weight: 800; }
+    .glow-credit { box-shadow: 0 0 30px rgba(168, 85, 247, 0.15); border: 1px solid rgba(168, 85, 247, 0.3); }
+    .glow-cash { box-shadow: 0 0 30px rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.3); }
 </style>
 {% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1><i class="fa-solid fa-chart-pie" style="color: var(--accent-primary);"></i> Centro Financiero</h1>
+        <p class="muted">Análisis de flujo de caja, crédito y rentabilidad.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'export_finanzas_pdf' %}" class="btn-primary-custom"><i class="fa-solid fa-file-pdf"></i> Exportar Reporte</a>
+    </div>
+</div>
+
+<!-- 1. KPIs SUPERIORES -->
+<div class="kpi-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 24px;">
+    
+    <!-- Crédito Fijo (€200k) -->
+    <div class="kpi-card glow-credit" style="background: linear-gradient(135deg, rgba(168,85,247,0.1), rgba(23,28,40,0.6));">
+        <div class="kpi-label" style="color: var(--credit); font-weight: 800; letter-spacing: 1px;">Línea de Crédito (€200k)</div>
+        <div class="kpi-value" style="color: var(--credit);">€{{ credito_disponible|floatformat:0|intcomma }}</div>
+        <div class="kpi-sub" style="display: flex; justify-content: space-between; margin-top: 8px;">
+            <span>Usado: <strong style="color: var(--warning);">€{{ credito_usado|intcomma }}</strong></span>
+            <span>Límite: <strong>€200,000</strong></span>
+        </div>
+        <div style="margin-top: 12px; height: 6px; background: var(--bg-surface-3); border-radius: 3px;">
+            <div style="height: 100%; width: {% widthratio credito_usado 200000 100 %}%; background: var(--credit); border-radius: 3px; box-shadow: 0 0 10px var(--credit);"></div>
+        </div>
+    </div>
+
+    <!-- Saldo a Favor -->
+    <div class="kpi-card success glow-cash" style="background: linear-gradient(135deg, rgba(16,185,129,0.1), rgba(23,28,40,0.6));">
+        <div class="kpi-label" style="color: var(--success); font-weight: 800;">Saldo a Favor</div>
+        <div class="kpi-value" style="color: var(--success);">${{ saldo_favor|floatformat:2|intcomma }}</div>
+        <div class="kpi-sub">Excedentes de pagos anteriores</div>
+    </div>
+
+    <!-- Inversión del Mes -->
+    <div class="kpi-card primary-metric">
+        <div class="kpi-label">Inversión del Mes (USD)</div>
+        <div class="kpi-value">${{ compras|floatformat:0|intcomma }}</div>
+        <div class="kpi-sub">Pagos realizados en el periodo</div>
+    </div>
+
+    <!-- Caja Actual -->
+    <div class="kpi-card">
+        <div class="kpi-label">Liquidez Inmediata</div>
+        <div class="kpi-value">${{ caja_total|floatformat:0|intcomma }}</div>
+        <div class="kpi-sub">Disponible en cuentas</div>
+    </div>
+</div>
+
+<!-- 2. GRÁFICOS -->
+<div class="finance-grid">
+    <!-- Gráfico de Barras (Flujo de Inversión) -->
+    <section class="dash-section">
+        <div class="section-header" style="border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+            <h2><i class="fa-solid fa-chart-bar"></i> Flujo de Inversión (Últimos 6 meses)</h2>
+        </div>
+        <div class="chart-container">
+            <canvas id="chartTendencia"></canvas>
+        </div>
+    </section>
+
+    <!-- Gráfico de Dona (En qué está el dinero) -->
+    <section class="dash-section">
+        <div class="section-header" style="border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+            <h2><i class="fa-solid fa-chart-pie"></i> Distribución del Capital</h2>
+        </div>
+        <div class="chart-container" style="height: 260px;">
+            <canvas id="chartDinero"></canvas>
+        </div>
+    </section>
+</div>
+
+<!-- 3. TABLAS DE ANÁLISIS PROFUNDO -->
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+    
+    <!-- Top 5 Contenedores más caros -->
+    <section class="dash-section">
+        <div class="section-header">
+            <h2><i class="fa-solid fa-fire" style="color: var(--danger);"></i> Top 5 Contenedores (Mayor Inversión)</h2>
+        </div>
+        <div class="table-contrast-wrapper" style="background: transparent; border: none;">
+            <table class="table-contrast">
+                <thead>
+                    <tr>
+                        <th>Contenedor</th>
+                        <th>Proveedor</th>
+                        <th style="text-align: right;">Costo Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in top_costos %}
+                    <tr>
+                        <td><strong class="num">{{ c.numero_contenedor }}</strong></td>
+                        <td><span style="font-size: 12px;">{{ c.proveedor.nombre }}</span></td>
+                        <td style="text-align: right;">
+                            <span class="num" style="font-weight: 800; color: var(--danger);">${{ c.calcular_costo_total|floatformat:2|intcomma }}</span>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="3"><div class="data-empty">Sin datos</div></td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Saldos Pendientes por Cobrar (Clientes) -->
+    <section class="dash-section">
+        <div class="section-header">
+            <h2><i class="fa-solid fa-hand-holding-dollar" style="color: var(--warning);"></i> Saldos Pendientes (Por Cobrar)</h2>
+        </div>
+        <div class="table-contrast-wrapper" style="background: transparent; border: none;">
+            <table class="table-contrast">
+                <thead>
+                    <tr>
+                        <th>Contenedor</th>
+                        <th>Cliente</th>
+                        <th style="text-align: right;">Saldo Pend.</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in saldos_pendientes %}
+                    <tr>
+                        <td><strong class="num">{{ c.numero_contenedor }}</strong></td>
+                        <td><span style="font-size: 12px;">{{ c.cliente_final.nombre|default:"—" }}</span></td>
+                        <td style="text-align: right;">
+                            <span class="num" style="font-weight: 800; color: var(--warning);">${{ c.saldo_pendiente|floatformat:2|intcomma }}</span>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="3"><div class="data-empty">Sin saldos pendientes</div></td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+{% endblock %}
+
 {% block extra_js %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
-const trend = JSON.parse(document.getElementById('tendencia-data').textContent);
-const capital = JSON.parse(document.getElementById('chart-dinero-data').textContent);
-new Chart(document.getElementById('chart-tendencia'), {
-    type: 'line', data: {labels: trend.map(item => item.mes),
-        datasets: [{label: 'Pagado USD', data: trend.map(item => item.valor), borderColor: '#3b82f6'}]},
-    options: {responsive: true, maintainAspectRatio: false, scales: {y: {beginAtZero: true}}}
-});
-new Chart(document.getElementById('chart-flujo-caja'), {
+// Configuración global oscura para Chart.js
+Chart.defaults.color = '#94A3B8';
+Chart.defaults.borderColor = 'rgba(255,255,255,0.05)';
+Chart.defaults.font.family = "'Manrope', sans-serif";
+
+// 1. Gráfico de Barras
+const ctxBar = document.getElementById('chartTendencia').getContext('2d');
+new Chart(ctxBar, {
     type: 'bar',
     data: {
-        labels: trend.map(item => item.mes),
-        datasets: [
-            {label: 'Ingresos USD', data: trend.map(item => item.ingresos), backgroundColor: '#10b981'},
-            {label: 'Egresos USD', data: trend.map(item => item.egresos), backgroundColor: '#f59e0b'}
-        ]
+        labels: {{ tendencia_labels|safe }},
+        datasets: [{
+            label: 'Inversión USD',
+            data: {{ tendencia_compras|safe }},
+            backgroundColor: 'rgba(59, 130, 246, 0.7)',
+            borderColor: '#3B82F6',
+            borderWidth: 1,
+            borderRadius: 6,
+            hoverBackgroundColor: 'rgba(59, 130, 246, 1)',
+            hoverBorderColor: '#60A5FA',
+        }]
     },
-    options: {responsive: true, maintainAspectRatio: false, scales: {y: {beginAtZero: true}}}
+    options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)', drawBorder: false } },
+            x: { grid: { display: false, drawBorder: false } }
+        }
+    }
 });
-new Chart(document.getElementById('chart-dinero'), {
+
+// 2. Gráfico de Dona
+const ctxDoughnut = document.getElementById('chartDinero').getContext('2d');
+new Chart(ctxDoughnut, {
     type: 'doughnut',
     data: {
-        labels: capital.labels,
+        labels: ['En Tránsito', 'En Aduana', 'Nacionalizados'],
         datasets: [{
-            data: capital.data,
-            backgroundColor: ['#3B82F6', '#8B5CF6', '#10B981', '#F59E0B', '#06B6D4'],
+            data: [{{ en_transito }}, {{ en_aduana }}, {{ nacionalizados }}],
+            backgroundColor: ['#3B82F6', '#F59E0B', '#10B981'],
             borderWidth: 0,
             hoverOffset: 10
         }]
     },
     options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        cutout: '75%',
+        responsive: true, maintainAspectRatio: false, cutout: '75%',
         plugins: {
-            legend: {
-                position: 'bottom',
-                labels: {color: '#94A3B8', font: {family: 'Manrope'}}
-            }
+            legend: { position: 'bottom', labels: { padding: 20, usePointStyle: true } }
         }
     }
 });

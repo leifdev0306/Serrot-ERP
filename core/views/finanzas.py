@@ -3,12 +3,12 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth.decorators import login_required
-from django.db.models import Case, DecimalField, F, Q, Sum, When
+from django.db.models import Q, Sum
 from django.shortcuts import render
 from django.utils import timezone
 
 from core.models import (
-    Contenedor, Credito, CuentaEmpresa, MovimientoCaja, MovimientoCredito,
+    Contenedor, Credito, CuentaEmpresa, MovimientoCaja,
     Pago, Proveedor, SaldoAFavor,
 )
 
@@ -100,25 +100,10 @@ def resumen(request):
         Decimal('0'),
     )
 
-    creditos_activos = Credito.objects.filter(activo=True)
-    if proveedor_id:
-        creditos_activos = (
-            creditos_activos.filter(proveedor_id=proveedor_filter_id)
-            if proveedor_filter_id else creditos_activos.none()
-        )
-    credito_total = creditos_activos.aggregate(
-        total=Sum('monto_otorgado'),
-    )['total'] or Decimal('0')
-    credito_usado = MovimientoCredito.objects.filter(
-        credito__in=creditos_activos,
-    ).aggregate(
-        total=Sum(Case(
-            When(tipo='USO', then=F('monto')),
-            When(tipo='DEVOLUCION', then=-F('monto')),
-            default=Decimal('0'),
-            output_field=DecimalField(max_digits=14, decimal_places=2),
-        )),
-    )['total'] or Decimal('0')
+    credito_principal = Credito.obtener_linea_principal()
+    creditos_activos = Credito.objects.filter(pk=credito_principal.pk, activo=True)
+    credito_total = credito_principal.monto_otorgado
+    credito_usado = credito_principal.monto_usado
     credito_disponible = credito_total - credito_usado
     credito_porcentaje = (
         credito_usado * Decimal('100') / credito_total

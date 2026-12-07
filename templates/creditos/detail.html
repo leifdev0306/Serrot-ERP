@@ -1,15 +1,15 @@
 {% extends 'base.html' %}
-{% block title %}Crédito · {{ credito.proveedor.nombre }}{% endblock %}
+{% block title %}Crédito principal · SERROT{% endblock %}
 {% block content %}
-<div class="page-header"><h1>Crédito {{ credito.proveedor.nombre }}</h1><a href="{% url 'creditos_list' %}" class="btn-mini">Volver</a></div>
+<div class="page-header"><h1>Crédito principal</h1><a href="{% url 'creditos_list' %}" class="btn-mini">Volver</a></div>
 <div class="kpi-grid">
-    <div class="kpi-card credit"><div class="kpi-label">Disponible</div><div class="kpi-value">${{ credito.monto_disponible|floatformat:2 }}</div></div>
-    <div class="kpi-card"><div class="kpi-label">Otorgado</div><div class="kpi-value">${{ credito.monto_otorgado|floatformat:2 }}</div></div>
-    <div class="kpi-card warn"><div class="kpi-label">Usado</div><div class="kpi-value">${{ credito.monto_usado|floatformat:2 }}</div></div>
+    <div class="kpi-card credit"><div class="kpi-label">Disponible</div><div class="kpi-value">€{{ credito.monto_disponible|floatformat:2 }}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Otorgado</div><div class="kpi-value">€{{ credito.monto_otorgado|floatformat:2 }}</div></div>
+    <div class="kpi-card warn"><div class="kpi-label">Usado</div><div class="kpi-value">€{{ credito.monto_usado|floatformat:2 }}</div></div>
 </div>
 <section class="dash-section"><h2>Movimientos</h2><table class="table-contrast">
     <thead><tr><th>Fecha</th><th>Tipo</th><th>Monto</th><th>Saldo antes</th><th>Saldo después</th><th>Referencia</th></tr></thead>
-    <tbody>{% for m in movimientos %}<tr><td>{{ m.fecha_creacion|date:"d M Y H:i" }}</td><td>{{ m.get_tipo_display }}</td><td>${{ m.monto }}</td><td>${{ m.saldo_antes }}</td><td>${{ m.saldo_despues }}</td><td>{{ m.referencia }}</td></tr>
+    <tbody>{% for m in movimientos %}<tr><td>{{ m.fecha_creacion|date:"d M Y H:i" }}</td><td>{{ m.get_tipo_display }}</td><td>€{{ m.monto }}</td><td>€{{ m.saldo_antes }}</td><td>€{{ m.saldo_despues }}</td><td>{{ m.referencia }}</td></tr>
     {% empty %}<tr><td colspan="6">Sin movimientos.</td></tr>{% endfor %}</tbody>
 </table></section>
 {% endblock %}

@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+
+{% block title %}Usuarios · SERROT{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1><i class="fa-solid fa-users-gear" style="color: var(--accent-primary);"></i> Gestión de Usuarios</h1>
+        <p class="muted">{{ page_obj.paginator.count }} usuario{{ page_obj.paginator.count|pluralize }}</p>
+    </div>
+    <a href="{% url 'usuario_crear' %}" class="btn-primary-custom">
+        <i class="fa-solid fa-plus"></i> Nuevo usuario
+    </a>
+</div>
+
+<form method="get" style="display: flex; gap: 8px; margin-bottom: 20px; max-width: 500px;">
+    <div style="position: relative; flex: 1;">
+        <i class="fa-solid fa-magnifying-glass" style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-tertiary);"></i>
+        <input type="text" name="q" value="{{ q }}" placeholder="Buscar por usuario, nombre o email" class="custom-input" style="padding-left: 40px;">
+    </div>
+    <button type="submit" class="btn-primary-custom">Buscar</button>
+</form>
+
+<div class="table-contrast-wrapper">
+    <table class="table-contrast">
+        <thead>
+            <tr>
+                <th>Usuario</th>
+                <th>Nombre completo</th>
+                <th>Email</th>
+                <th>Rol</th>
+                <th>Estado</th>
+                <th style="text-align: right;">Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in page_obj %}
+            <tr>
+                <td>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <div style="width: 36px; height: 36px; border-radius: 50%; background: var(--accent-gradient); color: white; display: grid; place-items: center; font-weight: 800; font-size: 14px;">
+                            {{ u.username|slice:":1"|upper }}
+                        </div>
+                        <strong>{{ u.username }}</strong>
+                    </div>
+                </td>
+                <td>{{ u.get_full_name|default:"—" }}</td>
+                <td>{{ u.email|default:"—" }}</td>
+                <td>
+                    {% if u.perfil.rol == 'ADMIN' %}
+                        <span class="badge-danger">Administrador</span>
+                    {% elif u.perfil.rol == 'OPERADOR' %}
+                        <span class="badge-success">Operador</span>
+                    {% elif u.perfil.rol == 'CONTADOR' %}
+                        <span class="badge-info">Contador</span>
+                    {% elif u.perfil.rol == 'GESTOR_ADUANAL' %}
+                        <span class="badge-credit">Gestor Aduanal</span>
+                    {% elif u.perfil.rol == 'LOGISTICA' %}
+                        <span class="badge-warning">Logística</span>
+                    {% else %}
+                        <span class="badge-warning">Sin rol</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if u.is_active %}
+                        <span class="badge-success"><i class="fa-solid fa-check"></i> Activo</span>
+                    {% else %}
+                        <span class="badge-danger"><i class="fa-solid fa-ban"></i> Inactivo</span>
+                    {% endif %}
+                </td>
+                <td style="text-align: right; white-space: nowrap;">
+                    <a href="{% url 'usuario_editar' u.pk %}" class="table-btn-edit" title="Editar">
+                        <i class="fa-solid fa-pen"></i>
+                    </a>
+                    {% if u != request.user %}
+                    <form method="post" action="{% url 'usuario_toggle_activo' u.pk %}" style="display: inline;"
+                          data-confirm="¿{% if u.is_active %}Desactivar{% else %}Activar{% endif %} al usuario {{ u.username }}?">
+                        {% csrf_token %}
+                        <button type="submit" class="table-btn-edit" style="color: {% if u.is_active %}var(--danger){% else %}var(--success){% endif %};"
+                                title="{% if u.is_active %}Desactivar{% else %}Activar{% endif %}">
+                            <i class="fa-solid fa-{% if u.is_active %}ban{% else %}check{% endif %}"></i>
+                        </button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6"><div class="data-empty"><i class="fa-solid fa-users"></i><h5>Sin usuarios registrados</h5></div></td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% include '_partials/pagination.html' with page=page_obj extra_qs=extra_qs %}
+{% endblock %}
