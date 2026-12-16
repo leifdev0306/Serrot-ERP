@@ -5,6 +5,7 @@ from core import views
 from core.views import creditos as cred_views
 from core.views import excel_import, exports_views, finanzas, incidencias
 from core.views import logistica, manifiestos, ordenes, usuarios, webhooks
+from core.views.contenedores import eliminar_contenedores
 from core.views.fichas_costo import (
     control_onat_editar, ficha_costo_editar, precio_contenedor_editar,
     precios_contenedores,
@@ -20,6 +21,7 @@ urlpatterns = [
     path('', views.dashboard, name='dashboard'),
     path('contenedores/', views.lista_contenedores, name='contenedores_lista'),
     path('contenedores/nuevo/', views.nuevo_contenedor, name='contenedor_nuevo'),
+    path('contenedores/eliminar/', eliminar_contenedores, name='contenedores_eliminar'),
     path('contenedores/<int:pk>/', views.detalle_contenedor, name='contenedor_detalle'),
     path('contenedores/<int:pk>/editar/', views.editar_contenedor, name='contenedor_editar'),
     path('contenedores/precios/', precios_contenedores, name='precios_contenedores'),

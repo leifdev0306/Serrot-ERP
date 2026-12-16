@@ -56,9 +56,30 @@
     </form>
 </div>
 
+{% if puede_eliminar_contenedores %}
+<div class="bulk-actions">
+    <button type="submit" form="form-eliminar-contenedores" id="btn-eliminar-seleccionados" class="btn-danger" disabled>
+        <i class="fa-solid fa-trash"></i>
+        Eliminar seleccionados (<span id="contador-seleccionados">0</span>)
+    </button>
+</div>
+{% endif %}
+
+{% if puede_eliminar_contenedores %}
+<form method="post" action="{% url 'contenedores_eliminar' %}" id="form-eliminar-contenedores"
+      onsubmit="return confirm('¿Eliminar los contenedores seleccionados? Esta acción no se puede deshacer.');">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+{% endif %}
+
 <table class="table-contrast">
     <thead>
         <tr>
+            {% if puede_eliminar_contenedores %}
+            <th style="width:36px; text-align:center;">
+                <input type="checkbox" id="select-all-contenedores" title="Seleccionar todos">
+            </th>
+            {% endif %}
             <th>Nº</th>
             <th>Orden</th>
             <th>Proveedor</th>
@@ -73,6 +94,11 @@
     <tbody>
         {% for c in page_obj %}
         <tr>
+            {% if puede_eliminar_contenedores %}
+            <td style="text-align:center;">
+                <input type="checkbox" name="contenedores" value="{{ c.pk }}" class="checkbox-contenedor">
+            </td>
+            {% endif %}
             <td><strong>{{ c.numero_contenedor }}</strong></td>
             <td>{{ c.numero_orden_completa }}</td>
             <td>{{ c.proveedor.nombre }}</td>
@@ -87,17 +113,107 @@
                     <span class="badge-warning">${{ c.saldo_pendiente|floatformat:2 }}</span>
                 {% endif %}
             </td>
-            <td><a href="{% url 'contenedor_detalle' c.id %}" class="btn-mini">Ver</a></td>
+            <td style="white-space:nowrap;">
+                <a href="{% url 'contenedor_detalle' c.id %}" class="btn-mini">Ver</a>
+                {% if puede_eliminar_contenedores %}
+                <button type="button" class="btn-mini btn-danger" title="Eliminar"
+                        onclick="eliminarUno({{ c.pk }})">
+                    <i class="fa-solid fa-trash"></i>
+                </button>
+                {% endif %}
+            </td>
         </tr>
         {% empty %}
-        <tr><td colspan="9"><div class="empty-state">No hay contenedores.</div></td></tr>
+        <tr><td colspan="{% if puede_eliminar_contenedores %}10{% else %}9{% endif %}"><div class="empty-state">No hay contenedores.</div></td></tr>
         {% endfor %}
     </tbody>
 </table>
 
+{% if puede_eliminar_contenedores %}
+</form>
+{% endif %}
+
 {% include '_partials/pagination.html' with page=page_obj extra_qs=extra_qs %}
+
 <style>
 .provider-filter, .eta-sort-filter { width:240px; margin:0; }
 @media (max-width:640px) { .provider-filter, .eta-sort-filter { width:100%; } }
+
+.bulk-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin: 8px 0;
+}
+.btn-danger {
+    background: #dc2626;
+    color: #fff;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.btn-danger:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+.btn-mini.btn-danger {
+    background: #dc2626;
+    color: #fff;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+}
 </style>
+
+{% if puede_eliminar_contenedores %}
+<script>
+(function () {
+    const form = document.getElementById('form-eliminar-contenedores');
+    if (!form) return;
+
+    const selectAll = document.getElementById('select-all-contenedores');
+    const checkboxes = document.querySelectorAll('.checkbox-contenedor');
+    const btn = document.getElementById('btn-eliminar-seleccionados');
+    const contador = document.getElementById('contador-seleccionados');
+
+    function actualizarEstado() {
+        const seleccionados = Array.from(checkboxes).filter(cb => cb.checked);
+        if (btn) btn.disabled = seleccionados.length === 0;
+        if (contador) contador.textContent = seleccionados.length;
+        if (selectAll) {
+            selectAll.checked = checkboxes.length > 0 && seleccionados.length === checkboxes.length;
+            selectAll.indeterminate = seleccionados.length > 0 && seleccionados.length < checkboxes.length;
+        }
+    }
+
+    if (selectAll) {
+        selectAll.addEventListener('change', function () {
+            checkboxes.forEach(cb => cb.checked = selectAll.checked);
+            actualizarEstado();
+        });
+    }
+
+    checkboxes.forEach(cb => cb.addEventListener('change', actualizarEstado));
+    actualizarEstado();
+})();
+
+function eliminarUno(pk) {
+    if (!confirm('¿Eliminar este contenedor? Esta acción no se puede deshacer.')) return;
+    const form = document.getElementById('form-eliminar-contenedores');
+    if (!form) return;
+    form.querySelectorAll('.checkbox-contenedor').forEach(cb => cb.checked = false);
+    const cb = form.querySelector('.checkbox-contenedor[value="' + pk + '"]');
+    if (cb) {
+        cb.checked = true;
+        form.submit();
+    }
+}
+</script>
+{% endif %}
+
 {% endblock %}

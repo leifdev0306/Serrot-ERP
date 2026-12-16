@@ -7,17 +7,35 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, F, Q
+from django.db.models import Count, F, ProtectedError, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from core.decorators import role_required
 from core.forms import ContenedorForm
-from core.models import Contenedor, Naviera, Orden, Pago, Producto, Proveedor
+from core.models import (
+    Contenedor, Incidencia, Naviera, Orden, Pago, PrecioHistorial,
+    Producto, Proveedor, SaldoAFavor,
+)
 from core.services.tracking import actualizar_contenedor
 
 log = logging.getLogger(__name__)
+
+
+def _es_admin(user):
+    """Devuelve True si el usuario es administrador (rol ADMIN o superuser/staff)."""
+    if not user.is_authenticated:
+        return False
+    if user.is_superuser or user.is_staff:
+        return True
+    if hasattr(user, 'perfil'):
+        rol = getattr(user.perfil, 'rol', None)
+        if rol == 'ADMIN':
+            return True
+    if getattr(user, 'rol', None) == 'ADMIN':
+        return True
+    return user.groups.filter(name='ADMIN').exists()
 
 
 @login_required
@@ -78,26 +96,22 @@ def lista_contenedores(request):
         'proveedor_actual': proveedor_id,
         'ordenes': Orden.objects.order_by('-fecha')[:50],
         'productos': Producto.objects.filter(activo=True),
+        'puede_eliminar_contenedores': _es_admin(request.user),
         **filter_counts,
     })
 
 
-from core.models import Contenedor, Pago, Incidencia, PrecioHistorial
-# ... (importaciones anteriores)
-
 @login_required
 def detalle_contenedor(request, pk):
     c = get_object_or_404(
-        Contenedor.objects.select_related('orden', 'proveedor', 'naviera', 'producto', 'cliente_final'),
+        Contenedor.objects.select_related(
+            'orden', 'proveedor', 'naviera', 'producto', 'cliente_final',
+        ),
         pk=pk,
     )
-    
-    # Obtener pagos, incidencias y tracking
     pagos = c.pagos.order_by('-fecha_creacion')
     incidencias = c.incidencias.order_by('-fecha_creacion')
     historial_precios = c.precios_historial.order_by('-fecha_creacion')[:20]
-    
-    # Recuperar resultado del tracking si viene de la sincronización
     tracking_result = request.session.pop('tracking_result', None)
 
     return render(request, 'contenedores/detail.html', {
@@ -202,3 +216,97 @@ def reactivar_contenedor(request, pk):
     contenedor.save(update_fields=['archivado', 'fecha_actualizacion'])
     messages.success(request, f'Contenedor {contenedor.numero_contenedor} reactivado.')
     return redirect('contenedores_lista')
+
+
+@require_POST
+@login_required
+def eliminar_contenedores(request):
+    """Elimina contenedores y sus pagos/órdenes asociados. Solo administradores."""
+    if not _es_admin(request.user):
+        messages.error(request, 'Solo los administradores pueden eliminar contenedores.')
+        return redirect('contenedores_lista')
+
+    ids = [i for i in request.POST.getlist('contenedores') if str(i).isdigit()]
+    next_url = request.POST.get('next', '')
+    if next_url.startswith('/') and not next_url.startswith('//'):
+        redirect_target = next_url
+    else:
+        redirect_target = 'contenedores_lista'
+
+    if not ids:
+        messages.warning(request, 'No seleccionaste ningún contenedor para eliminar.')
+        return redirect(redirect_target)
+
+    pagos_count = 0
+    ordenes_count = 0
+
+    try:
+        with transaction.atomic():
+            qs = Contenedor.objects.filter(pk__in=ids, archivado=False)
+            count = qs.count()
+            if count == 0:
+                messages.warning(
+                    request,
+                    'Los contenedores seleccionados ya no existen o están archivados.',
+                )
+                return redirect(redirect_target)
+
+            numeros = list(qs.values_list('numero_contenedor', flat=True)[:5])
+
+            # Guardar IDs de órdenes antes de eliminar los contenedores
+            orden_ids = list(
+                qs.exclude(orden_id__isnull=True)
+                .values_list('orden_id', flat=True)
+                .distinct()
+            )
+
+            # ── Eliminar pagos asociados ──
+            # Pago.contenedor tiene SET_NULL, por lo que hay que borrarlos explícitamente.
+            pagos_qs = Pago.objects.filter(contenedor_id__in=ids)
+            pagos_count = pagos_qs.count()
+
+            if pagos_count:
+                # Desvincular SaldoAFavor que apunte a estos pagos
+                try:
+                    SaldoAFavor.objects.filter(
+                        pago_origen__in=pagos_qs,
+                    ).update(pago_origen=None)
+                except Exception:
+                    # Si no admite NULL, borrar los SaldoAFavor que los referencian
+                    SaldoAFavor.objects.filter(pago_origen__in=pagos_qs).delete()
+
+                # Desvincular MovimientoCaja (import inline por si no existe en tu modelo)
+                try:
+                    from core.models import MovimientoCaja
+                    MovimientoCaja.objects.filter(pago__in=pagos_qs).update(pago=None)
+                except Exception:
+                    pass
+
+                pagos_qs.delete()
+
+            # ── Eliminar contenedores ──
+            qs.delete()
+
+            # ── Eliminar órdenes que quedaron sin contenedores ──
+            for orden in Orden.objects.filter(pk__in=orden_ids):
+                if not orden.contenedores.exists():
+                    orden.delete()
+                    ordenes_count += 1
+
+    except ProtectedError as exc:
+        messages.error(
+            request,
+            f'No se pudieron eliminar los contenedores porque tienen registros '
+            f'asociados protegidos: {exc}',
+        )
+        return redirect(redirect_target)
+
+    parts = [f'{count} contenedor(es)']
+    if pagos_count:
+        parts.append(f'{pagos_count} pago(s)')
+    if ordenes_count:
+        parts.append(f'{ordenes_count} orden(es)')
+
+    extra = f" ({', '.join(numeros)}{'...' if count > 5 else ''})"
+    messages.success(request, f'Se eliminaron {", ".join(parts)}{extra}.')
+    return redirect(redirect_target)
