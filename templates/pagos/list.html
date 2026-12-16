@@ -19,7 +19,7 @@
             <tr>
                 <td>
                     <strong class="num">{{ pago.contenedor.numero_contenedor|default:"—" }}</strong><br>
-                    <small class="muted">{{ pago.contenedor.orden.numero|default:"—" }}</small>
+                    <small class="muted">{{ pago.contenedor.numero_orden_completa|default:"—" }}</small>
                 </td>
                 <td>
                     {{ pago.contenedor.proveedor.nombre|default:"—" }}<br>

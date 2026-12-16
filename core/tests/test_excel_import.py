@@ -4,6 +4,7 @@ from decimal import Decimal
 from io import BytesIO, StringIO
 
 from openpyxl import Workbook
+from django.conf import settings
 from django.core.management import call_command
 from django.test import TestCase
 
@@ -69,7 +70,7 @@ class ExcelImportTest(TestCase):
         self.assertEqual(_normalize_header('Fecha de Zarpe'), 'fecha_de_zarpe')
 
     def test_crea_contenedor_y_reimporta_solo_eta(self):
-        first_eta = date.today() + timedelta(days=12)
+        first_eta = settings.ETA_MINIMA_CONTENEDORES + timedelta(days=1)
         first = importar_excel(build_workbook(first_eta), usuario='tester')
         self.assertEqual(first.creados, 1, first.errores)
         self.assertEqual(Pago.objects.filter(estado='PENDIENTE').count(), 2)
@@ -88,7 +89,7 @@ class ExcelImportTest(TestCase):
         self.assertEqual(contenedor.valor_factura_usd, Decimal('1200.50'))
 
     def test_detecta_headers_desplazados_y_omite_filas_spacer(self):
-        eta = date.today() + timedelta(days=12)
+        eta = settings.ETA_MINIMA_CONTENEDORES + timedelta(days=1)
         result = parse_excel(build_lamex_workbook(eta))
 
         self.assertTrue(result.ok, result.errores)
@@ -102,7 +103,7 @@ class ExcelImportTest(TestCase):
         self.assertEqual(result.filas[0]['pagado_historico'], Decimal('9500.00'))
 
     def test_importa_cliente_y_pagos_historicos_sin_afectar_caja(self):
-        eta = date.today() + timedelta(days=12)
+        eta = settings.ETA_MINIMA_CONTENEDORES + timedelta(days=1)
         cuenta = CuentaEmpresa.objects.create(
             nombre='Cuenta de prueba', saldo_inicial=Decimal('500000.00'),
         )
@@ -125,6 +126,7 @@ class ExcelImportTest(TestCase):
         self.assertEqual(contenedor.valor_factura_usd, Decimal('29406.70'))
         self.assertEqual(contenedor.datos_excel['fact_act_status'], 'Ok')
         self.assertEqual(contenedor.datos_excel['orden_full'], '18052-01')
+        self.assertEqual(contenedor.numero_orden_completa, '18052-01')
         self.assertEqual(contenedor.formato_cajas, '10 x 1 kg')
         self.assertEqual(contenedor.cantidad_cajas, 100)
         self.assertEqual(contenedor.peso, Decimal('1000.00'))
@@ -154,7 +156,7 @@ class ExcelImportTest(TestCase):
         self.assertIn('Todas las invariantes OK', output.getvalue())
 
     def test_import_as_non_admin_does_not_set_sale_prices(self):
-        eta = date.today() + timedelta(days=12)
+        eta = settings.ETA_MINIMA_CONTENEDORES + timedelta(days=1)
 
         result = importar_excel(
             build_lamex_workbook(eta),
@@ -168,7 +170,7 @@ class ExcelImportTest(TestCase):
         self.assertIsNone(contenedor.precio_venta_eur)
 
     def test_reimport_omits_manually_edited_container_without_overwriting_fields(self):
-        first_eta = date.today() + timedelta(days=12)
+        first_eta = settings.ETA_MINIMA_CONTENEDORES + timedelta(days=1)
         importar_excel(build_lamex_workbook(first_eta), usuario='tester')
         contenedor = Contenedor.objects.get(numero_contenedor='CGMU5367769')
         contenedor.editado_manualmente = True
@@ -182,6 +184,24 @@ class ExcelImportTest(TestCase):
         self.assertEqual(result.omitidos, 2)
         self.assertEqual(contenedor.eta_actual, first_eta)
         self.assertEqual(contenedor.peso, Decimal('1234.50'))
+
+    def test_import_only_accepts_eta_strictly_after_cutoff(self):
+        on_cutoff = importar_excel(
+            build_workbook(settings.ETA_MINIMA_CONTENEDORES),
+            usuario='tester',
+        )
+        after_cutoff = importar_excel(
+            build_workbook(settings.ETA_MINIMA_CONTENEDORES + timedelta(days=1)),
+            usuario='tester',
+        )
+
+        self.assertEqual(on_cutoff.creados, 0)
+        self.assertEqual(on_cutoff.omitidos, 1)
+        self.assertEqual(after_cutoff.creados, 1, after_cutoff.errores)
+        self.assertEqual(
+            Contenedor.objects.get(numero_contenedor='CMAU1234567').eta_actual,
+            settings.ETA_MINIMA_CONTENEDORES + timedelta(days=1),
+        )
 
     def test_falla_si_no_hay_headers_reconocibles_suficientes(self):
         workbook = Workbook()

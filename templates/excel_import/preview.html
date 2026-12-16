@@ -38,6 +38,13 @@
 </div>
 {% endif %}
 
+{% if omitidos_eta %}
+<div class="alert alert-warning">
+    <i class="fa-solid fa-calendar-xmark"></i>
+    <div>{{ omitidos_eta }} fila{{ omitidos_eta|pluralize }} omitida{{ omitidos_eta|pluralize }} por tener ETA hasta el 14/12/2026 o no tener ETA.</div>
+</div>
+{% endif %}
+
 {% if filas %}
 <div class="preview-summary">
     <div class="preview-stat preview-stat-primary">

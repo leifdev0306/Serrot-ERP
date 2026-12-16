@@ -22,9 +22,17 @@ log = logging.getLogger(__name__)
 
 @login_required
 def lista_contenedores(request):
+    orden_eta = request.GET.get('orden_eta', 'asc').strip().lower()
+    if orden_eta not in ('asc', 'desc'):
+        orden_eta = 'asc'
+    eta_order = (
+        F('eta_actual').desc(nulls_last=True)
+        if orden_eta == 'desc'
+        else F('eta_actual').asc(nulls_last=True)
+    )
     qs = Contenedor.objects.filter(archivado=False).select_related(
         'orden', 'orden__proveedor', 'naviera', 'producto', 'cliente_final',
-    ).order_by(F('eta_actual').asc(nulls_last=True), '-id')
+    ).order_by(eta_order, '-id')
     estado = request.GET.get('estado', '').strip()
     if request.GET.get('pago') == 'pendiente':
         qs = qs.filter(pago_completo=False)
@@ -56,7 +64,7 @@ def lista_contenedores(request):
     )
     if estado and estado in dict(Contenedor.ESTADOS):
         qs = qs.filter(estado=estado)
-    page_obj = Paginator(qs, 15).get_page(request.GET.get('page'))
+    page_obj = Paginator(qs, 100).get_page(request.GET.get('page'))
     extra_qs = urlencode({key: value for key, value in request.GET.items() if key != 'page'})
     if extra_qs:
         extra_qs += '&'
@@ -64,6 +72,7 @@ def lista_contenedores(request):
         'page_obj': page_obj,
         'extra_qs': extra_qs,
         'estado_actual': estado,
+        'orden_eta_actual': orden_eta,
         'navieras': Naviera.objects.filter(activa=True),
         'proveedores': Proveedor.objects.filter(activo=True),
         'proveedor_actual': proveedor_id,

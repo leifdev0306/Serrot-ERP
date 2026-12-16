@@ -1,6 +1,7 @@
 """Vistas para catálogo, pago único y consulta de pendientes."""
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.core.paginator import Paginator
@@ -24,7 +25,10 @@ MAX_MONTO = Decimal('999999999999.99')
 
 def _catalogo_qs(modo: str, search: str):
     amount_field = DecimalField(max_digits=14, decimal_places=2)
-    qs = Contenedor.objects.filter(archivado=False).annotate(
+    qs = Contenedor.objects.filter(
+        archivado=False,
+        eta_actual__gt=settings.ETA_MINIMA_CONTENEDORES,
+    ).annotate(
         pendiente_deposito=Coalesce(
             Sum('pagos__monto_usd', filter=Q(
                 pagos__estado='PENDIENTE',
@@ -93,6 +97,7 @@ def _restaurar_asignaciones(asignaciones, modo: str):
     containers = Contenedor.objects.filter(
         pk__in=ids,
         archivado=False,
+        eta_actual__gt=settings.ETA_MINIMA_CONTENEDORES,
     ).in_bulk()
     pending = {}
     rows = Pago.objects.filter(
@@ -186,6 +191,7 @@ def nuevo_pago(request):
                         contenedor = Contenedor.objects.get(
                             pk=assignment['id'],
                             archivado=False,
+                            eta_actual__gt=settings.ETA_MINIMA_CONTENEDORES,
                         )
                         if modo in ('AUTO', 'TOTAL'):
                             created.extend(aplicar_pago_auto(
@@ -264,6 +270,7 @@ def nuevo_pago(request):
                 selected = Contenedor.objects.filter(
                     pk=int(container_id),
                     archivado=False,
+                    eta_actual__gt=settings.ETA_MINIMA_CONTENEDORES,
                 ).only('pk', 'numero_contenedor').first()
             except (TypeError, ValueError):
                 selected = None
@@ -303,7 +310,11 @@ def pago_catalogo_partial(request):
 
 @role_required('ADMIN', 'OPERADOR', 'CONTADOR')
 def lista_pagos_pendientes(request):
-    qs = Pago.objects.filter(estado='PENDIENTE').select_related(
+    qs = Pago.objects.filter(
+        estado='PENDIENTE',
+        contenedor__archivado=False,
+        contenedor__eta_actual__gt=settings.ETA_MINIMA_CONTENEDORES,
+    ).select_related(
         'contenedor', 'contenedor__orden', 'contenedor__proveedor', 'contenedor__naviera',
     ).order_by('fecha_vencimiento')
     paginator = Paginator(qs, 25)

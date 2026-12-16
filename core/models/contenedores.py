@@ -124,7 +124,11 @@ class Contenedor(SoftDeleteModel):
         verbose_name_plural = 'Contenedores'
 
     def __str__(self):
-        return f'{self.numero_contenedor} · {self.orden.numero}'
+        return f'{self.numero_contenedor} · {self.numero_orden_completa}'
+
+    @property
+    def numero_orden_completa(self):
+        return (self.datos_excel or {}).get('orden_full') or self.orden.numero
 
     def save(self, *args, **kwargs):
         if self.metodo_importacion == 'NACIONALIZADO':

@@ -28,7 +28,7 @@ def command_palette_search(request):
     )[:5]:
         results.append({
             'tipo': 'contenedor', 'id': c.id,
-            'titulo': c.numero_contenedor, 'subtitulo': c.orden.numero,
+            'titulo': c.numero_contenedor, 'subtitulo': c.numero_orden_completa,
         })
 
     for o in Orden.objects.filter(numero__icontains=q)[:3]:

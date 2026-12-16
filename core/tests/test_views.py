@@ -2,6 +2,7 @@
 import json
 from datetime import date, timedelta
 from decimal import Decimal
+from django.conf import settings
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -306,6 +307,7 @@ class AuthenticatedPagesTest(TestCase):
             proveedor=proveedor,
             producto=producto,
             valor_factura_usd=Decimal('100'),
+            eta_actual=settings.ETA_MINIMA_CONTENEDORES + timedelta(days=1),
         )
         Pago.objects.create(
             contenedor=contenedor,
@@ -314,19 +316,39 @@ class AuthenticatedPagesTest(TestCase):
             monto_usd=Decimal('100'),
             fecha_vencimiento=date.today() - timedelta(days=1),
         )
+        expired = Contenedor.objects.create(
+            numero_contenedor='NOTIF-OLD',
+            orden=orden,
+            proveedor=proveedor,
+            producto=producto,
+            valor_factura_usd=Decimal('50'),
+            eta_actual=settings.ETA_MINIMA_CONTENEDORES,
+        )
+        Pago.objects.create(
+            contenedor=expired,
+            tipo='SALDO',
+            estado='PENDIENTE',
+            monto_usd=Decimal('50'),
+            fecha_vencimiento=date.today() - timedelta(days=1),
+        )
 
         response = self.client.get('/api/notificaciones/')
 
         self.assertEqual(response.status_code, 200)
         data = response.json()['data']
-        self.assertEqual(data['total'], 1)
-        self.assertEqual(data['danger'], 1)
-        self.assertEqual(data['items'][0]['severidad'], 'danger')
-        self.assertIn('contenedor=', data['items'][0]['accion']['url'])
+        payment_alerts = [item for item in data if item['tipo'] == 'pago_vencido']
+        self.assertEqual(len(payment_alerts), 1)
+        self.assertEqual(payment_alerts[0]['severidad'], 'danger')
+        self.assertIn(
+            f'contenedor={contenedor.pk}',
+            payment_alerts[0]['accion']['url'],
+        )
+        self.assertNotIn('NOTIF-OLD', str(payment_alerts))
 
         dashboard = self.client.get('/')
         self.assertEqual(dashboard.status_code, 200)
-        self.assertEqual(dashboard.context['notificaciones']['total'], 1)
+        dashboard_alerts = dashboard.context['notificaciones']['items']
+        self.assertTrue(any(item['tipo'] == 'pago_vencido' for item in dashboard_alerts))
 
     def test_manual_cash_movement_defaults_to_local_date(self):
         self.client.force_login(self.user)
@@ -444,6 +466,15 @@ class AuthenticatedPagesTest(TestCase):
         self.assertEqual(containers_response.context['total_todos'], 2)
         self.assertEqual(containers_response.context['total_transito'], 2)
         self.assertContains(containers_response, 'class="premium-filter')
+        descending_response = self.client.get(
+            f'/contenedores/?proveedor={first_supplier.pk}&orden_eta=desc',
+        )
+        self.assertEqual(
+            [item.pk for item in descending_response.context['page_obj']],
+            [later.pk, earlier.pk],
+        )
+        self.assertEqual(descending_response.context['orden_eta_actual'], 'desc')
+        self.assertIn('orden_eta=desc', descending_response.context['extra_qs'])
         self.assertEqual(
             list(orders_response.context['page_obj'].object_list),
             [first_order],
@@ -462,6 +493,29 @@ class AuthenticatedPagesTest(TestCase):
         )
         self.assertEqual(filtered_orders.context['page_obj'].paginator.count, 0)
         self.assertEqual(filtered_orders.context['total_todas'], 1)
+
+    def test_container_list_has_one_hundred_rows_per_page(self):
+        self.client.force_login(self.user)
+        proveedor = Proveedor.objects.create(nombre='Proveedor paginación')
+        orden = Orden.objects.create(
+            numero='ORD-PAGINATION', proveedor=proveedor, fecha=date.today(),
+        )
+        producto = Producto.objects.create(nombre='Producto paginación')
+        for index in range(101):
+            Contenedor.objects.create(
+                numero_contenedor=f'PAGE{index:08d}',
+                orden=orden,
+                proveedor=proveedor,
+                producto=producto,
+                valor_factura_usd=Decimal('100'),
+                eta_actual=date(2027, 1, 1) + timedelta(days=index),
+            )
+
+        response = self.client.get('/contenedores/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context['page_obj']), 100)
+        self.assertEqual(response.context['page_obj'].paginator.count, 101)
 
     def test_finance_supplier_filter_scopes_metrics_and_top_costs(self):
         self.client.force_login(self.user)
@@ -595,13 +649,29 @@ class AuthenticatedPagesTest(TestCase):
             naviera=naviera,
             producto=producto,
             valor_factura_usd=Decimal('100'),
-            eta_actual=date.today() + timedelta(days=5),
+            eta_actual=settings.ETA_MINIMA_CONTENEDORES + timedelta(days=1),
         )
         Pago.objects.create(
             contenedor=contenedor,
             tipo='SALDO',
             estado='PENDIENTE',
             monto_usd=Decimal('100'),
+            fecha_vencimiento=date.today() - timedelta(days=1),
+        )
+        excluded = Contenedor.objects.create(
+            numero_contenedor='PENDING-OLD',
+            orden=orden,
+            proveedor=proveedor,
+            naviera=naviera,
+            producto=producto,
+            valor_factura_usd=Decimal('50'),
+            eta_actual=settings.ETA_MINIMA_CONTENEDORES,
+        )
+        Pago.objects.create(
+            contenedor=excluded,
+            tipo='SALDO',
+            estado='PENDIENTE',
+            monto_usd=Decimal('50'),
             fecha_vencimiento=date.today() - timedelta(days=1),
         )
 
@@ -611,4 +681,5 @@ class AuthenticatedPagesTest(TestCase):
         self.assertEqual(response.context['today_date'], timezone.localdate())
         self.assertContains(response, proveedor.nombre)
         self.assertContains(response, naviera.nombre)
+        self.assertNotContains(response, 'PENDING-OLD')
         self.assertContains(response, f'?contenedor={contenedor.pk}')

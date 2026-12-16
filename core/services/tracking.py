@@ -94,7 +94,7 @@ def notificar_arribo(contenedor: Contenedor):
     asunto = f'[SERROT] Contenedor {contenedor.numero_contenedor} ha arribado'
     cuerpo = (
         f'El contenedor {contenedor.numero_contenedor} ha arribado.\n\n'
-        f'Orden: {contenedor.orden.numero}\n'
+        f'Orden: {contenedor.numero_orden_completa}\n'
         f'Proveedor: {contenedor.proveedor.nombre}\n'
         f'Naviera: {contenedor.naviera.nombre if contenedor.naviera else "S/N"}\n'
         f'ETA registrada: {contenedor.eta_actual or "—"}\n'

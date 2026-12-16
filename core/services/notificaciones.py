@@ -1,5 +1,6 @@
 from datetime import timedelta
 from decimal import Decimal
+from django.conf import settings
 from django.db.models import Sum
 from django.urls import reverse
 from django.utils import timezone
@@ -25,6 +26,7 @@ def generar_notificaciones(usuario=None) -> list[dict]:
 
     pagos_vencidos = Pago.objects.filter(
         estado='PENDIENTE', fecha_vencimiento__lt=hoy, contenedor__archivado=False,
+        contenedor__eta_actual__gt=settings.ETA_MINIMA_CONTENEDORES,
     ).select_related('contenedor').order_by('fecha_vencimiento')[:5]
     for p in pagos_vencidos:
         dias = (hoy - p.fecha_vencimiento).days
@@ -32,11 +34,16 @@ def generar_notificaciones(usuario=None) -> list[dict]:
             'tipo': 'pago_vencido', 'severidad': 'danger',
             'titulo': f'Pago vencido ({dias}d): {p.contenedor.numero_contenedor if p.contenedor else "—"}',
             'mensaje': f'{p.get_tipo_display()} · ${p.monto_usd}',
-            'accion': {'label': 'Pagar', 'url': reverse('pago_nuevo')},
+            'accion': {
+                'label': 'Pagar',
+                'url': f'{reverse("pago_nuevo")}?contenedor={p.contenedor_id}',
+            },
         })
 
     pagos_proximos = Pago.objects.filter(
-        estado='PENDIENTE', fecha_vencimiento__gte=hoy, fecha_vencimiento__lte=hoy + timedelta(days=3), contenedor__archivado=False,
+        estado='PENDIENTE', fecha_vencimiento__gte=hoy, fecha_vencimiento__lte=hoy + timedelta(days=3),
+        contenedor__archivado=False,
+        contenedor__eta_actual__gt=settings.ETA_MINIMA_CONTENEDORES,
     ).select_related('contenedor').order_by('fecha_vencimiento')[:5]
     for p in pagos_proximos:
         dias = (p.fecha_vencimiento - hoy).days
@@ -44,7 +51,10 @@ def generar_notificaciones(usuario=None) -> list[dict]:
             'tipo': 'pago_vencido', 'severidad': 'warning',
             'titulo': f'Pago por vencer ({dias}d): {p.contenedor.numero_contenedor if p.contenedor else "—"}',
             'mensaje': f'{p.get_tipo_display()} · ${p.monto_usd}',
-            'accion': {'label': 'Pagar', 'url': reverse('pago_nuevo')},
+            'accion': {
+                'label': 'Pagar',
+                'url': f'{reverse("pago_nuevo")}?contenedor={p.contenedor_id}',
+            },
         })
 
     arribos = Contenedor.objects.filter(

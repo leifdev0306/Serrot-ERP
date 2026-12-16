@@ -339,6 +339,19 @@
             const result = parsed.querySelector('#catalog-results');
             if (!result) throw new Error('La respuesta del catálogo no tiene el formato esperado.');
             section.replaceChildren(document.importNode(result, true));
+            if (config.initialContainerId) {
+                const initialRow = section.querySelector(
+                    `.cat-item[data-id="${Number(config.initialContainerId)}"]`,
+                );
+                if (initialRow) {
+                    state.assignments.set(
+                        Number(config.initialContainerId),
+                        itemFromRow(initialRow, 0),
+                    );
+                    config.initialContainerId = '';
+                    renderSelections();
+                }
+            }
             const address = new URL(window.location.href);
             address.searchParams.set('modo', state.mode);
             if (state.search) address.searchParams.set('q', state.search);
@@ -543,12 +556,32 @@
         onMetodoChange();
         updateModeInfo();
         renderSelections();
-        updateTotals();
-        if (config.initialContainerId) {
+        const initialContainerId = config.initialContainerId;
+        if (initialContainerId) {
             const row = document.querySelector(
-                `.cat-item[data-id="${Number(config.initialContainerId)}"]`,
+                `.cat-item[data-id="${Number(initialContainerId)}"]`,
             );
-            if (row) row.querySelector('.cat-amount').focus();
+            if (row) {
+                state.assignments.set(
+                    Number(initialContainerId),
+                    itemFromRow(row, 0),
+                );
+                config.initialContainerId = '';
+                renderSelections();
+                updateCatalogRows();
+            }
+        }
+        updateTotals();
+        if (initialContainerId) {
+            const row = document.querySelector(
+                `.cat-item[data-id="${Number(initialContainerId)}"]`,
+            );
+            if (row) {
+                const amountInput = document.querySelector(
+                    `#selections-list .sel-item[data-id="${Number(initialContainerId)}"] .sel-amount`,
+                );
+                if (amountInput) amountInput.focus();
+            }
         }
     }
 

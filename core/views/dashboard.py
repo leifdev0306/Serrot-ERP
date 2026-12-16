@@ -1,5 +1,6 @@
 from datetime import timedelta
 from decimal import Decimal
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db.models import Sum
 from django.shortcuts import render
@@ -16,6 +17,7 @@ def dashboard(request):
     # KPIs
     pagos_urgentes = Pago.objects.filter(
         estado='PENDIENTE', fecha_vencimiento__lte=en_14, contenedor__archivado=False,
+        contenedor__eta_actual__gt=settings.ETA_MINIMA_CONTENEDORES,
     ).count()
 
     arribos_proximos = Contenedor.objects.filter(
@@ -33,6 +35,7 @@ def dashboard(request):
     detenidos = Contenedor.objects.filter(archivado=False, estado='DETENIDO')[:10]
     urgentes = Pago.objects.filter(
         estado='PENDIENTE', fecha_vencimiento__lte=hoy + timedelta(days=3), contenedor__archivado=False,
+        contenedor__eta_actual__gt=settings.ETA_MINIMA_CONTENEDORES,
     ).select_related('contenedor').order_by('fecha_vencimiento')[:10]
 
     cierre_hoy = CierreCaja.objects.filter(fecha=hoy).first()

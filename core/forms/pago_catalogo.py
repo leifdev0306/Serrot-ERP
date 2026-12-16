@@ -2,6 +2,7 @@
 from decimal import Decimal, InvalidOperation
 
 from django import forms
+from django.conf import settings
 from django.db.models import Sum
 
 from core.models import Contenedor, Credito, Pago, SaldoAFavor, TasaCambio
@@ -106,6 +107,7 @@ class PagoCatalogoForm(forms.Form):
         containers = Contenedor.objects.filter(
             pk__in=container_ids,
             archivado=False,
+            eta_actual__gt=settings.ETA_MINIMA_CONTENEDORES,
         ).in_bulk()
         missing = [container_id for container_id in container_ids if container_id not in containers]
         if missing:

@@ -31,7 +31,7 @@ def exportar_contenedores(qs) -> BytesIO:
     for contenedor in qs:
         ws.append([
             contenedor.numero_contenedor,
-            contenedor.orden.numero,
+            contenedor.numero_orden_completa,
             contenedor.proveedor.nombre,
             contenedor.naviera.nombre if contenedor.naviera else 'S/N',
             contenedor.producto.nombre,

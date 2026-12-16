@@ -9,37 +9,49 @@
 </div>
 
 <div class="filter-bar">
-    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}" class="premium-filter {% if not estado_actual %}active{% endif %}">
+    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}{% if orden_eta_actual == 'desc' %}orden_eta=desc&{% endif %}" class="premium-filter {% if not estado_actual %}active{% endif %}">
         <i class="fa-solid fa-list"></i> Todos <span class="count-badge">{{ total_todos }}</span>
     </a>
-    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}estado=TRANSITO" class="premium-filter {% if estado_actual == 'TRANSITO' %}active{% endif %}">
+    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}{% if orden_eta_actual == 'desc' %}orden_eta=desc&{% endif %}estado=TRANSITO" class="premium-filter {% if estado_actual == 'TRANSITO' %}active{% endif %}">
         <i class="fa-solid fa-ship"></i> En tránsito <span class="count-badge">{{ total_transito }}</span>
     </a>
-    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}estado=ARRIBADO" class="premium-filter {% if estado_actual == 'ARRIBADO' %}active{% endif %}">
+    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}{% if orden_eta_actual == 'desc' %}orden_eta=desc&{% endif %}estado=ARRIBADO" class="premium-filter {% if estado_actual == 'ARRIBADO' %}active{% endif %}">
         <i class="fa-solid fa-anchor"></i> Arribados <span class="count-badge">{{ total_arribado }}</span>
     </a>
-    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}estado=MANIFESTADO" class="premium-filter {% if estado_actual == 'MANIFESTADO' %}active{% endif %}">
+    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}{% if orden_eta_actual == 'desc' %}orden_eta=desc&{% endif %}estado=MANIFESTADO" class="premium-filter {% if estado_actual == 'MANIFESTADO' %}active{% endif %}">
         <i class="fa-solid fa-file-lines"></i> Manifestados <span class="count-badge">{{ total_manifestado }}</span>
     </a>
-    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}estado=NACIONALIZADO" class="premium-filter {% if estado_actual == 'NACIONALIZADO' %}active{% endif %}">
+    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}{% if orden_eta_actual == 'desc' %}orden_eta=desc&{% endif %}estado=NACIONALIZADO" class="premium-filter {% if estado_actual == 'NACIONALIZADO' %}active{% endif %}">
         <i class="fa-solid fa-clipboard-check"></i> Nacionalizados <span class="count-badge">{{ total_nacionalizado }}</span>
     </a>
-    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}estado=CERRADO" class="premium-filter {% if estado_actual == 'CERRADO' %}active{% endif %}">
+    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}{% if orden_eta_actual == 'desc' %}orden_eta=desc&{% endif %}estado=CERRADO" class="premium-filter {% if estado_actual == 'CERRADO' %}active{% endif %}">
         <i class="fa-solid fa-circle-check"></i> Cerrados <span class="count-badge">{{ total_cerrado }}</span>
     </a>
-    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}estado=DETENIDO" class="premium-filter danger {% if estado_actual == 'DETENIDO' %}active{% endif %}">
+    <a href="?{% if proveedor_actual %}proveedor={{ proveedor_actual }}&{% endif %}{% if orden_eta_actual == 'desc' %}orden_eta=desc&{% endif %}estado=DETENIDO" class="premium-filter danger {% if estado_actual == 'DETENIDO' %}active{% endif %}">
         <i class="fa-solid fa-triangle-exclamation"></i> Detenidos <span class="count-badge">{{ total_detenido }}</span>
     </a>
     <form method="get" class="field-enhanced provider-filter">
         {% if estado_actual %}<input type="hidden" name="estado" value="{{ estado_actual }}">{% endif %}
         {% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
         {% if request.GET.pago %}<input type="hidden" name="pago" value="{{ request.GET.pago }}">{% endif %}
+        {% if orden_eta_actual == 'desc' %}<input type="hidden" name="orden_eta" value="desc">{% endif %}
         <label class="visually-hidden" for="containers-provider">Filtrar por proveedor</label>
         <select id="containers-provider" name="proveedor" class="custom-input" onchange="this.form.submit()">
             <option value="">Todos los proveedores</option>
             {% for proveedor in proveedores %}
             <option value="{{ proveedor.pk }}" {% if proveedor_actual == proveedor.pk|stringformat:"s" %}selected{% endif %}>{{ proveedor.nombre }}</option>
             {% endfor %}
+        </select>
+    </form>
+    <form method="get" class="field-enhanced eta-sort-filter">
+        {% if estado_actual %}<input type="hidden" name="estado" value="{{ estado_actual }}">{% endif %}
+        {% if proveedor_actual %}<input type="hidden" name="proveedor" value="{{ proveedor_actual }}">{% endif %}
+        {% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
+        {% if request.GET.pago %}<input type="hidden" name="pago" value="{{ request.GET.pago }}">{% endif %}
+        <label class="visually-hidden" for="containers-eta-sort">Ordenar por ETA</label>
+        <select id="containers-eta-sort" name="orden_eta" class="custom-input" onchange="this.form.submit()">
+            <option value="asc" {% if orden_eta_actual == 'asc' %}selected{% endif %}>ETA ascendente</option>
+            <option value="desc" {% if orden_eta_actual == 'desc' %}selected{% endif %}>ETA descendente</option>
         </select>
     </form>
 </div>
@@ -62,7 +74,7 @@
         {% for c in page_obj %}
         <tr>
             <td><strong>{{ c.numero_contenedor }}</strong></td>
-            <td>{{ c.orden.numero }}</td>
+            <td>{{ c.numero_orden_completa }}</td>
             <td>{{ c.proveedor.nombre }}</td>
             <td>{{ c.producto.nombre }}</td>
             <td>{{ c.eta_actual|date:"d M"|default:"—" }}</td>
@@ -85,7 +97,7 @@
 
 {% include '_partials/pagination.html' with page=page_obj extra_qs=extra_qs %}
 <style>
-.provider-filter { width:240px; margin:0; }
-@media (max-width:640px) { .provider-filter { width:100%; } }
+.provider-filter, .eta-sort-filter { width:240px; margin:0; }
+@media (max-width:640px) { .provider-filter, .eta-sort-filter { width:100%; } }
 </style>
 {% endblock %}

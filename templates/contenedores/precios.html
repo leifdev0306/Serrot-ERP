@@ -25,7 +25,7 @@
                 {% for contenedor in page_obj %}
                 <tr>
                     <td><a href="{% url 'contenedor_detalle' contenedor.pk %}">{{ contenedor.numero_contenedor }}</a></td>
-                    <td>{{ contenedor.orden.numero }}</td>
+                    <td>{{ contenedor.numero_orden_completa }}</td>
                     <td>{{ contenedor.get_metodo_importacion_display }}</td>
                     <td style="text-align:right;">${{ contenedor.calcular_costo_total|floatformat:2|intcomma }}</td>
                     <td style="text-align:right;">

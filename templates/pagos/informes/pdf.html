@@ -3,7 +3,7 @@
 <head><meta charset="UTF-8"><title>Informe de pago</title></head>
 <body>
     <h1>Informe de pagos · {{ contenedor.numero_contenedor }}</h1>
-    <p>Orden {{ contenedor.orden.numero }} · Proveedor {{ contenedor.proveedor.nombre }}</p>
+    <p>Orden {{ contenedor.numero_orden_completa }} · Proveedor {{ contenedor.proveedor.nombre }}</p>
     <table>
         <thead><tr><th>Tipo</th><th>Estado</th><th>Monto USD</th><th>Fecha</th><th>Referencia</th></tr></thead>
         <tbody>{% for pago in movimientos %}

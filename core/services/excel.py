@@ -197,6 +197,7 @@ class ParseResult:
         self.errores: list[str] = []
         self.duplicados: list[str] = []
         self.header_row_index: int = -1
+        self.omitidos_eta: int = 0
 
     @property
     def ok(self) -> bool:
@@ -250,6 +251,13 @@ def parse_excel(file_obj) -> ParseResult:
 
         # Ignorar filas de totales o vacías al final
         if not num or num == 'NONE' or 'TOTAL' in num or 'APLICADO' in num or 'CREDIT' in num:
+            continue
+
+        eta_idx = field_map.get('eta_actual')
+        eta_raw = row[eta_idx] if eta_idx is not None and eta_idx < len(row) else None
+        eta = _parse_date(eta_raw)
+        if eta is None or eta <= settings.ETA_MINIMA_CONTENEDORES:
+            result.omitidos_eta += 1
             continue
 
         # Duplicados intra-archivo
@@ -343,7 +351,7 @@ def importar_excel(file_obj, *, usuario: str = '', permitir_precios: bool = True
     
     result.errores.extend(parsed.errores)
     result.duplicados.extend(parsed.duplicados)
-    result.omitidos += len(parsed.duplicados)
+    result.omitidos += len(parsed.duplicados) + parsed.omitidos_eta
 
     if not parsed.filas:
         return result

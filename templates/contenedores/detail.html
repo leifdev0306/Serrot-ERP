@@ -22,7 +22,7 @@
             {% endif %}
         </h1>
         <p class="muted" style="margin-top: 12px; font-size: 14px; display: flex; gap: 16px; flex-wrap: wrap;">
-            <span><i class="fa-solid fa-file-invoice"></i> Orden: <strong>{{ contenedor.orden.numero }}</strong></span>
+            <span><i class="fa-solid fa-file-invoice"></i> Orden: <strong>{{ contenedor.numero_orden_completa }}</strong></span>
             <span><i class="fa-solid fa-industry"></i> Proveedor: <strong>{{ contenedor.proveedor.nombre }}</strong></span>
             <span><i class="fa-solid fa-anchor"></i> Naviera: <strong>{{ contenedor.naviera.nombre|default:"S/N" }}</strong></span>
         </p>

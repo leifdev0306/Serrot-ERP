@@ -1,8 +1,9 @@
 """Pruebas del catálogo filtrable y el registro de pagos de una sola página."""
 import json
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import IntegrityError, transaction
 from django.test import TestCase
@@ -36,6 +37,7 @@ class PagoCatalogoTest(TestCase):
             naviera=self.naviera,
             producto=self.producto,
             valor_factura_usd=Decimal(valor),
+            eta_actual=settings.ETA_MINIMA_CONTENEDORES + timedelta(days=1),
         )
 
     def crear_pendiente(self, contenedor, tipo, monto):
@@ -141,6 +143,28 @@ class PagoCatalogoTest(TestCase):
         self.assertEqual(partial.status_code, 200)
         self.assertEqual(partial.context['total_resultados'], 21)
         self.assertEqual(len(partial.context['page_obj']), 1)
+
+    def test_catalogue_excludes_eta_on_or_before_cutoff_and_preselects_linked_container(self):
+        eligible = self.crear_contenedor('CAT-ELIGIBLE')
+        self.crear_pendiente(eligible, 'DEPOSITO', '10.00')
+        at_cutoff = self.crear_contenedor('CAT-CUTOFF')
+        at_cutoff.eta_actual = settings.ETA_MINIMA_CONTENEDORES
+        at_cutoff.save(update_fields=['eta_actual'])
+        self.crear_pendiente(at_cutoff, 'DEPOSITO', '10.00')
+        self.client.force_login(self.user)
+
+        catalog = self.client.get('/pagos/nuevo/?modo=DEPOSITO')
+        linked = self.client.get(f'/pagos/nuevo/?contenedor={eligible.pk}')
+
+        self.assertEqual(catalog.context['total_resultados'], 1)
+        self.assertEqual(linked.context['initial_container_id'], eligible.pk)
+        self.assertContains(linked, 'initialContainerId')
+        self.assertNotContains(catalog, 'CAT-CUTOFF')
+        self.assertFalse(
+            PagoCatalogoForm(
+                self.form_data(at_cutoff, '1.00', mode='DEPOSITO'),
+            ).is_valid(),
+        )
 
     def test_available_favorable_balance_is_shown_in_payment_wizard(self):
         SaldoAFavor.objects.create(

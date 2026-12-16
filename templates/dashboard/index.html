@@ -101,7 +101,7 @@
             <i class="fa-solid fa-triangle-exclamation"></i>
             <div>
                 <strong>{{ container.numero_contenedor }}</strong>
-                <p>{{ container.orden.numero }} · {{ container.proveedor.nombre }}</p>
+                <p>{{ container.numero_orden_completa }} · {{ container.proveedor.nombre }}</p>
             </div>
             <a href="{% url 'contenedor_detalle' container.id %}" class="btn-mini">Ver</a>
         </div>

@@ -3,6 +3,7 @@ Configuración base de SERROT ERP.
 
 Todas las configuraciones específicas (dev/prod) heredan de este módulo.
 """
+from datetime import date
 import os
 from pathlib import Path
 from decimal import Decimal
@@ -124,6 +125,7 @@ LOGOUT_REDIRECT_URL = '/login/'
 # ----------------------------------------------------------------------------
 COMISION_SERVICIO_EUR = Decimal(os.environ.get('COMISION_SERVICIO_EUR', '250'))
 DIAS_ANTES_ETA_VENCIMIENTO = int(os.environ.get('DIAS_ANTES_ETA_VENCIMIENTO', '3'))
+ETA_MINIMA_CONTENEDORES = date(2026, 12, 14)
 
 # ----------------------------------------------------------------------------
 # Tracking y notificaciones

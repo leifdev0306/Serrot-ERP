@@ -103,6 +103,7 @@ def importar_excel_view(request):
         'filas': parsed.filas,
         'errores': parsed.errores,
         'duplicados': parsed.duplicados,
+        'omitidos_eta': parsed.omitidos_eta,
         'filename': archivo.name,
         'total_creables': sum(
             1 for f in parsed.filas
