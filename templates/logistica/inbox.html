@@ -150,7 +150,7 @@
 }
 .table-excel {
     width: 100%;
-    min-width: 1024px;
+    min-width: 1480px;
     border-collapse: separate;
     border-spacing: 0 7px;
     table-layout: fixed;
@@ -159,14 +159,15 @@
     position: sticky;
     top: 0;
     z-index: 10;
-    padding: 10px 8px;
+    padding: 12px 10px;
     border-right: 1px solid var(--border-subtle);
     border-bottom: 2px solid var(--border-strong);
     background: var(--bg-surface-2);
     color: var(--text-secondary);
     font-size: 10px;
+    line-height: 1.35;
     font-weight: 800;
-    letter-spacing: .5px;
+    letter-spacing: .45px;
     text-align: center;
     text-transform: uppercase;
 }
@@ -183,7 +184,7 @@
     color: var(--accent-primary);
 }
 .table-excel td {
-    padding: 4px 8px;
+    padding: 7px 9px;
     border-top: 1px solid var(--border-subtle);
     border-right: 1px solid var(--border-subtle);
     border-bottom: 1px solid var(--border-subtle);
@@ -356,12 +357,13 @@
 .excel-input {
     width: 100%;
     min-width: 0;
-    padding: 8px 6px;
+    min-height: 36px;
+    padding: 8px 8px;
     border: 1px solid var(--border-subtle);
     border-radius: 6px;
     background: rgba(0, 0, 0, .15);
     color: #fff;
-    font: 700 13px 'JetBrains Mono', monospace;
+    font: 650 12px 'JetBrains Mono', monospace;
     text-align: center;
     transition: background .2s, border-color .2s, box-shadow .2s, transform .2s;
 }
@@ -378,6 +380,14 @@
 .excel-input[type="number"] {
     appearance: textfield;
     -moz-appearance: textfield;
+}
+.excel-input.format-input {
+    font-family: 'Inter', sans-serif;
+    font-weight: 600;
+    text-align: left;
+}
+.table-excel td:nth-child(9) .excel-input {
+    text-align: left;
 }
 .excel-input:hover {
     border-color: var(--border-strong);
@@ -517,15 +527,16 @@
 <div class="logistica-table-container">
     <table class="table-excel" id="tabla-logistica">
         <colgroup>
-            <col style="width:170px">
-            <col style="width:70px">
-            <col style="width:80px">
-            <col style="width:90px">
-            <col style="width:100px">
-            <col style="width:106px">
-            <col style="width:60px">
-            <col>
-            <col style="width:56px">
+            <col style="width:190px">
+            <col style="width:125px">
+            <col style="width:150px">
+            <col style="width:105px">
+            <col style="width:120px">
+            <col style="width:145px">
+            <col style="width:150px">
+            <col style="width:76px">
+            <col style="width:230px">
+            <col style="width:62px">
         </colgroup>
         <thead>
             <tr>
@@ -535,7 +546,8 @@
                     <i class="fa-solid fa-box"></i> Contenedor / Orden
                 </th>
                 <th><i class="fa-solid fa-calendar-days"></i> ETA</th>
-                <th><i class="fa-solid fa-boxes-stacked"></i> Cajas</th>
+                <th><i class="fa-solid fa-box-open"></i> Formato de cajas</th>
+                <th><i class="fa-solid fa-boxes-stacked"></i> Cantidad</th>
                 <th><i class="fa-solid fa-weight-hanging"></i> Peso (kg)</th>
                 <th><i class="fa-solid fa-file-invoice"></i> SWB</th>
                 <th><i class="fa-solid fa-file-lines"></i> Manifiesto</th>
@@ -564,40 +576,47 @@
                            value="{{ c.eta_actual|date:'Y-m-d' }}">
                 </td>
                 <td>
-                    <input type="number" min="0" step="1" class="excel-input" data-col="1"
+                    <input type="text" maxlength="100" class="excel-input format-input" data-col="1"
+                           data-campo="formato_cajas"
+                           data-saved-value="{{ c.formato_cajas }}"
+                           aria-label="Formato de cajas de {{ c.numero_contenedor }}"
+                           value="{{ c.formato_cajas }}" placeholder="Ej. 10 x 1 kg">
+                </td>
+                <td>
+                    <input type="number" min="0" step="1" class="excel-input" data-col="2"
                            data-campo="cantidad_cajas"
                            data-saved-value="{{ c.cantidad_cajas|default_if_none:'' }}"
                            aria-label="Cajas de {{ c.numero_contenedor }}"
                            value="{{ c.cantidad_cajas|default_if_none:'' }}">
                 </td>
                 <td>
-                    <input type="number" min="0" step="0.01" class="excel-input" data-col="2"
+                    <input type="number" min="0" step="0.01" class="excel-input" data-col="3"
                            data-campo="peso" data-saved-value="{{ c.peso|default_if_none:'' }}"
                            aria-label="Peso de {{ c.numero_contenedor }}"
                            value="{{ c.peso|default_if_none:'' }}" placeholder="0.00">
                 </td>
                 <td>
-                    <input type="text" class="excel-input {% if not c.swb %}missing{% endif %}" data-col="3"
+                    <input type="text" class="excel-input {% if not c.swb %}missing{% endif %}" data-col="4"
                            data-campo="swb" data-saved-value="{{ c.swb }}"
                            aria-label="SWB de {{ c.numero_contenedor }}"
                            value="{{ c.swb }}" placeholder="Requerido">
                 </td>
                 <td>
-                    <input type="text" class="excel-input" data-col="4" data-campo="numero_manifiesto"
+                    <input type="text" class="excel-input" data-col="5" data-campo="numero_manifiesto"
                            data-saved-value="{{ c.numero_manifiesto }}"
                            aria-label="Manifiesto de {{ c.numero_contenedor }}"
                            value="{{ c.numero_manifiesto }}" placeholder="—">
                 </td>
                 <td class="text-center">
                     <input id="docs-complete-{{ c.id }}" type="checkbox"
-                           class="custom-checkbox docs-complete-input" data-col="5"
+                           class="custom-checkbox docs-complete-input" data-col="6"
                            data-campo="documentos_completos"
                            data-saved-value="{{ c.documentos_completos|yesno:'true,false' }}"
                            aria-label="Documentos completos de {{ c.numero_contenedor }}"
                            {% if c.documentos_completos %}checked{% endif %}>
                 </td>
                 <td>
-                    <input id="docs-note-{{ c.id }}" type="text" class="excel-input" data-col="6"
+                    <input id="docs-note-{{ c.id }}" type="text" class="excel-input" data-col="7"
                            data-campo="documentos_faltantes_nota"
                            data-saved-value="{{ c.documentos_faltantes_nota }}"
                            aria-label="Documento faltante de {{ c.numero_contenedor }}"
@@ -614,7 +633,7 @@
             </tr>
         {% empty %}
             <tr>
-                <td colspan="9" class="text-center py-5 text-muted">
+                <td colspan="10" class="text-center py-5 text-muted">
                     No hay contenedores que mostrar.
                 </td>
             </tr>
