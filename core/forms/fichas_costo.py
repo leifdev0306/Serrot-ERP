@@ -15,7 +15,8 @@ class FichaCostoForm(forms.ModelForm):
         model = FichaCosto
         fields = [
             'actor_economico', 'puerto_entrada', 'tasa_cambio_cup_usd',
-            'valor_fob_usd', 'flete_internacional_usd', 'seguro_internacional_usd',
+            'valor_fob_usd', 'factura_importadora_usd', 'factura_importadora_eur',
+            'flete_internacional_usd', 'seguro_internacional_usd',
             'porcentaje_arancel', 'tasa_isv', 'tasa_servicios_aduaneros_usd',
             'gastos_portuarios_thc_usd', 'dias_almacenaje',
             'tarifa_almacenaje_diaria_usd', 'transporte_interno_usd',
@@ -26,6 +27,11 @@ class FichaCostoForm(forms.ModelForm):
             'honorarios_agente_aduanal_usd', 'costos_onat_usd',
             'moneda_original_honorarios', 'observaciones',
         ]
+        labels = {
+            'valor_fob_usd': 'Factura del contenedor / valor FOB (USD)',
+            'factura_importadora_usd': 'Factura de la importadora (USD)',
+            'factura_importadora_eur': 'Factura de la importadora (EUR)',
+        }
         widgets = {
             'fecha_vigencia_facultad': forms.DateInput(attrs={'type': 'date'}),
             'observaciones': forms.Textarea(attrs={'rows': 3}),

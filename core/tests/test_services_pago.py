@@ -21,6 +21,7 @@ class ServicioPagoTest(TestCase):
             numero_contenedor='TEST0000001',
             orden=cls.orden, proveedor=cls.prov, naviera=cls.nav,
             producto=cls.prod, valor_factura_usd=Decimal('1000'),
+            datos_excel={'factura_importadora_usd': '1000'},
         )
 
     def test_pago_completo_crea_un_pago(self):

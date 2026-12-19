@@ -3,6 +3,8 @@ Parser e importador de Excel para SERROT.
 Soporta el formato de Lamex Brazil y el nuevo formato CAMILO X JC CUBA.
 """
 import re
+import io
+import zipfile
 import unicodedata
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -12,8 +14,55 @@ from django.db import transaction
 from openpyxl import load_workbook
 
 from core.models import (
-    Cliente, Contenedor, Naviera, Orden, Pago, Producto, Proveedor, TasaCambio,
+    Cliente, Contenedor, FichaCosto, Naviera, Orden, Pago, Producto, Proveedor, TasaCambio,
 )
+
+
+def _load_excel_workbook(file_obj):
+    """Abre XLSX y elimina extensiones de estilo incompatibles con openpyxl.
+
+    Algunos Excel guardados por Microsoft incluyen extLst dentro de styles.xml.
+    Versiones de openpyxl pueden interpretarlo como argumento inválido de
+    PatternFill; quitar solo esas extensiones conserva los valores y fórmulas.
+    """
+    try:
+        return load_workbook(file_obj, data_only=True, read_only=True)
+    except TypeError as exc:
+        if 'extLst' not in str(exc):
+            raise
+        try:
+            if hasattr(file_obj, 'seek'):
+                file_obj.seek(0)
+            source = file_obj.read()
+            with zipfile.ZipFile(io.BytesIO(source), 'r') as zin:
+                output = io.BytesIO()
+                with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as zout:
+                    for item in zin.infolist():
+                        data = zin.read(item.filename)
+                        if (
+                            item.filename == 'xl/styles.xml'
+                            or item.filename.startswith('xl/worksheets/')
+                            and item.filename.endswith('.xml')
+                        ):
+                            xml = data.decode('utf-8')
+                            # Extensiones propietarias de Excel y validaciones
+                            # de interfaz no afectan a los valores de las celdas.
+                            xml = re.sub(
+                                r'<(?:[A-Za-z0-9_]+:)?extLst\b[^>]*>.*?</(?:[A-Za-z0-9_]+:)?extLst>',
+                                '', xml, flags=re.DOTALL,
+                            )
+                            if item.filename.startswith('xl/worksheets/'):
+                                xml = re.sub(
+                                    r'<dataValidations\b[^>]*>.*?</dataValidations>',
+                                    '', xml, flags=re.DOTALL,
+                                )
+                            data = xml.encode('utf-8')
+                        zout.writestr(item, data)
+            output.seek(0)
+            return load_workbook(output, data_only=True, read_only=True)
+        except Exception:
+            raise exc
+
 
 
 # ----------------------------------------------------------------------------
@@ -37,6 +86,7 @@ HEADER_ALIASES = {
     'n_contenedor': 'numero_contenedor',
     'no_contenedor': 'numero_contenedor',
     'numero_de_contenedor': 'numero_contenedor',
+    'numero_contrato': 'orden_numero',
     'numero_contenedor': 'numero_contenedor',
     'n_orden': 'orden_numero',
     'no_orden': 'orden_numero',
@@ -51,6 +101,7 @@ HEADER_ALIASES = {
     'importadora': 'cliente',
     'consignee': 'consignatario',
     'consignatario': 'consignatario',
+    'consignado': 'consignatario',
     'notify': 'notify',
     'notify_party': 'notify',
     'respon': 'responsable',
@@ -94,6 +145,8 @@ HEADER_ALIASES = {
     'factura_usd': 'valor_factura_usd',
     'valor_factura_usd': 'valor_factura_usd',
     'costo': 'valor_factura_usd',
+    'costo_eur': 'factura_importadora_eur',
+    'costo_en_usd': 'factura_importadora_usd',
     'factura_eur': 'valor_factura_eur',
     'valor_factura_eur': 'valor_factura_eur',
     'flete': 'flete_usd',
@@ -115,6 +168,23 @@ HEADER_ALIASES = {
     'pago_para_liquidar': 'pago_liquidar',
     'pago_para_liquidar_saldo': 'pago_liquidar',
     'pago_liquidar': 'pago_liquidar',
+    'pendiete_a_arribo': 'pendiente_arribo',
+    'pendiente_a_arribo': 'pendiente_arribo',
+    'pendiente_de_arribo': 'pendiente_arribo',
+    'pendiente_arribo': 'pendiente_arribo',
+    'sacado_del_mariel': 'excel_sacado_del_mariel',
+    'comicion_cliente': 'excel_comision_cliente',
+    'comision_cliente': 'excel_comision_cliente',
+    'comicion_jc_real': 'excel_comision_jc_real',
+    'comision_jc_real': 'excel_comision_jc_real',
+    'inversion_cliente': 'excel_inversion_cliente',
+    'liquidada_cuenta': 'excel_liquidada_cuenta',
+    'ganancia': 'excel_ganancia',
+    'entrega_a_camilo': 'excel_entrega_camilo',
+    'entrega_a_camilo_en_efectivo': 'excel_entrega_camilo_efectivo',
+    'comicion_ruben': 'excel_comision_ruben',
+    'comision_ruben': 'excel_comision_ruben',
+    'ganancia_total': 'excel_ganancia_total',
 }
 
 # ----------------------------------------------------------------------------
@@ -208,7 +278,7 @@ def parse_excel(file_obj) -> ParseResult:
     result = ParseResult()
 
     try:
-        wb = load_workbook(file_obj, data_only=True, read_only=True)
+        wb = _load_excel_workbook(file_obj)
     except Exception as e:
         result.errores.append(f'No se pudo abrir el archivo: {e}')
         return result
@@ -256,9 +326,9 @@ def parse_excel(file_obj) -> ParseResult:
         eta_idx = field_map.get('eta_actual')
         eta_raw = row[eta_idx] if eta_idx is not None and eta_idx < len(row) else None
         eta = _parse_date(eta_raw)
-        if eta is None or eta <= settings.ETA_MINIMA_CONTENEDORES:
-            result.omitidos_eta += 1
-            continue
+        # No se descartan filas por ETA ausente/antigua: el Excel puede contener
+        # contenedores válidos sin fecha confirmada. El filtro de vista se aplica
+        # después, nunca durante la importación.
 
         # Duplicados intra-archivo
         if num in seen:
@@ -300,6 +370,17 @@ def parse_excel(file_obj) -> ParseResult:
             fila['valor_prepago'] = _parse_decimal(fila.get('valor_prepago'))
             fila['pagado_historico'] = _parse_decimal(fila.get('pagado_historico'))
             fila['pago_liquidar'] = _parse_decimal(fila.get('pago_liquidar'))
+            fila['pendiente_arribo'] = _parse_decimal(fila.get('pendiente_arribo'))
+            fila['factura_importadora_usd'] = _parse_decimal(fila.get('factura_importadora_usd'))
+            fila['factura_importadora_eur'] = _parse_decimal(fila.get('factura_importadora_eur'))
+            for extra in (
+                'excel_sacado_del_mariel', 'excel_comision_cliente',
+                'excel_comision_jc_real', 'excel_inversion_cliente',
+                'excel_liquidada_cuenta', 'excel_ganancia',
+                'excel_entrega_camilo', 'excel_entrega_camilo_efectivo',
+                'excel_comision_ruben', 'excel_ganancia_total',
+            ):
+                fila[extra] = _parse_decimal(fila.get(extra))
             fila['precio_venta_eur'] = _parse_decimal(fila.get('precio_venta_eur'))
             fila['precio_venta_usd'] = _parse_decimal(fila.get('precio_venta_usd'))
             fila['peso'] = _parse_decimal(fila.get('peso'))
@@ -372,8 +453,7 @@ def _importar_fila(
 ):
     num = fila['numero_contenedor']
     orden_padre = fila.get('orden_padre') or f'AUTO-{num}'
-    
-    # 1. Catálogos
+
     producto_nombre = str(fila.get('producto') or 'Desconocido').strip()[:150]
     marca_nombre = str(fila.get('proveedor') or 'Desconocido').strip()[:150]
     naviera_nombre = str(fila.get('naviera') or 'CMA CGM').strip()[:100]
@@ -385,47 +465,40 @@ def _importar_fila(
     proveedor, _ = Proveedor.objects.get_or_create(
         nombre=marca_nombre, defaults={'pais': 'Brasil'}
     )
-    
-    # Normalizar naviera (ej: "CMA CGM" a "CMA")
-    if 'CMA' in naviera_nombre.upper(): naviera_nombre = 'CMA CGM'
-    elif 'HAPAG' in naviera_nombre.upper(): naviera_nombre = 'Hapag-Lloyd'
-    
+    if 'CMA' in naviera_nombre.upper():
+        naviera_nombre = 'CMA CGM'
+    elif 'HAPAG' in naviera_nombre.upper():
+        naviera_nombre = 'Hapag-Lloyd'
     naviera, _ = Naviera.objects.get_or_create(
         nombre=naviera_nombre, defaults={'codigo': naviera_nombre[:4].upper()}
     )
-    
+
     cliente = None
     if cliente_nombre:
-        # Truncar nombre por si excede los 150 caracteres del modelo
         cliente, _ = Cliente.objects.get_or_create(nombre=cliente_nombre[:150])
 
+    eta = fila.get('eta_actual')
     orden, _ = Orden.objects.get_or_create(
-        numero=orden_padre[:60], # Truncar por si acaso
+        numero=orden_padre[:60],
         defaults={
-            'proveedor': proveedor, 
-            'fecha': fila.get('eta_actual') or date.today(),
-            'tipo': 'BRASIL'
-        }
+            'proveedor': proveedor,
+            'fecha': eta or date.today(),
+            'tipo': 'BRASIL',
+        },
     )
 
-    # 2. Factura Total
     valor_usd = fila.get('valor_factura_usd')
     deposito = fila.get('valor_prepago') or Decimal('0')
     pagado = fila.get('pagado_historico') or Decimal('0')
-    balance = fila.get('pago_liquidar') or Decimal('0')
-    deposito_pendiente = max(deposito - pagado, Decimal('0'))
-    
-    # Si la factura venía en fórmula y falló el parseo, la calculamos
+    pago_liquidar = fila.get('pago_liquidar') or Decimal('0')
+    pendiente_arribo = fila.get('pendiente_arribo') or Decimal('0')
+
     if valor_usd is None:
-        valor_usd = deposito + balance if deposito > 0 else pagado + balance
-    if valor_usd is None:
-        raise ValueError('No se pudo determinar el valor de factura.')
-    if valor_usd <= 0 or min(deposito, pagado, balance) < 0:
-        raise ValueError('Factura, depósito, pago y balance deben ser montos positivos o cero.')
-    if deposito == 0 and balance == 0 and pagado == 0 and valor_usd > 0:
-        deposito = (valor_usd * Decimal('0.30')).quantize(Decimal('0.01'))
-        balance = valor_usd - deposito
-        deposito_pendiente = deposito
+        valor_usd = deposito + pagado + pago_liquidar + pendiente_arribo
+    if valor_usd is None or valor_usd <= 0:
+        raise ValueError('No se pudo determinar un costo de factura válido.')
+    if min(deposito, pagado, pago_liquidar, pendiente_arribo) < 0:
+        raise ValueError('Los importes de depósito y pagos no pueden ser negativos.')
 
     datos_excel = {
         key: str(value if value is not None else '')
@@ -436,90 +509,106 @@ def _importar_fila(
     datos_excel['orden_full'] = str(fila.get('orden_numero') or '')
     datos_excel['fact_act_status'] = str(fila.get('fact_act') or '')
 
-    # 3. Crear/Actualizar Contenedor
-    existente = Contenedor.objects.filter(numero_contenedor=num).first()
+    defaults = {
+        'orden': orden,
+        'proveedor': proveedor,
+        'naviera': naviera,
+        'producto': producto,
+        'cliente_final': cliente,
+        'bl': str(fila.get('bl') or '')[:60],
+        'swb': str(fila.get('swb') or '')[:60],
+        'precinto': str(fila.get('precinto') or '')[:60],
+        'numero_manifiesto': str(fila.get('numero_manifiesto') or '')[:60],
+        'barco': str(fila.get('barco') or '')[:100],
+        'ship_period': str(fila.get('ship_period') or '')[:50],
+        'ets': fila.get('ets'),
+        'consignatario': str(fila.get('consignatario') or '')[:200],
+        'notify': str(fila.get('notify') or '')[:200],
+        'responsable': str(fila.get('responsable') or '')[:10],
+        'estado_documental': str(fila.get('estado_documental') or '')[:50],
+        'telex_release': str(fila.get('telex_release') or '')[:20],
+        'courier_number': str(fila.get('courier_number') or '')[:100],
+        'formato_cajas': str(fila.get('formato_cajas') or '')[:100],
+        'cantidad_cajas': fila.get('cantidad_cajas'),
+        'peso': fila.get('peso'),
+        'fact_act': str(fila.get('fact_act') or '')[:50],
+        'deposito_a_pagar': deposito,
+        'pagado_excel': pagado,
+        'pago_liquidar': pago_liquidar,
+        'pendiente_arribo': pendiente_arribo,
+        'eta_actual': eta,
+        'fecha_zarpe': fila.get('fecha_zarpe'),
+        'valor_factura_usd': valor_usd,
+        'valor_factura_eur': fila.get('valor_factura_eur'),
+        'flete_usd': fila.get('flete_usd') or Decimal('0'),
+        'seguro_usd': fila.get('seguro_usd') or Decimal('0'),
+        'gastos_extra_usd': fila.get('gastos_extra_usd') or Decimal('0'),
+        'precio_venta_usd': fila.get('precio_venta_usd') if permitir_precios else None,
+        'precio_venta_eur': fila.get('precio_venta_eur') if permitir_precios else None,
+        'destino': str(fila.get('destino') or '')[:150],
+        'metodo_importacion': 'AGENCIA_ESTATAL',
+        'porcentaje_arancel': Decimal('6.00'),
+        'datos_excel': datos_excel,
+    }
 
+    existente = Contenedor.objects.filter(numero_contenedor=num).first()
     if existente:
         if existente.editado_manualmente or existente.estado != 'TRANSITO':
             result.omitidos += 1
             return
-        
-        existente.eta_actual = fila.get('eta_actual') or existente.eta_actual
-        existente.save(update_fields=['eta_actual', 'fecha_actualizacion'])
+        for field, value in defaults.items():
+            if field == 'eta_actual' and value is None:
+                continue
+            if field in ('precio_venta_usd', 'precio_venta_eur') and not permitir_precios:
+                continue
+            setattr(existente, field, value)
+        existente.save()
+        ficha = FichaCosto.objects.filter(contenedor=existente).first()
+        if ficha and not ficha.editado_manualmente:
+            ficha.valor_fob_usd = valor_usd
+            ficha.flete_internacional_usd = defaults['flete_usd']
+            ficha.seguro_internacional_usd = defaults['seguro_usd']
+            ficha.factura_importadora_usd = (
+                fila.get('factura_importadora_usd') or Decimal('0')
+            )
+            ficha.factura_importadora_eur = (
+                fila.get('factura_importadora_eur') or Decimal('0')
+            )
+            ficha.save(update_fields=[
+                'valor_fob_usd', 'flete_internacional_usd',
+                'seguro_internacional_usd', 'factura_importadora_usd',
+                'factura_importadora_eur', 'fecha_actualizacion',
+            ])
         result.actualizados += 1
         return
 
     contenedor = Contenedor.objects.create(
-        numero_contenedor=num,
-        orden=orden,
-        proveedor=proveedor,
-        naviera=naviera,
-        producto=producto,
-        cliente_final=cliente,
-        bl=str(fila.get('bl') or '')[:60],
-        swb=str(fila.get('swb') or '')[:60],
-        precinto=str(fila.get('precinto') or '')[:60],
-        numero_manifiesto=str(fila.get('numero_manifiesto') or '')[:60],
-        barco=str(fila.get('barco') or '')[:100],
-        ship_period=str(fila.get('ship_period') or '')[:50],
-        ets=fila.get('ets'),
-        consignatario=str(fila.get('consignatario') or '')[:200],
-        notify=str(fila.get('notify') or '')[:200],
-        responsable=str(fila.get('responsable') or '')[:10],
-        estado_documental=str(fila.get('estado_documental') or '')[:50],
-        telex_release=str(fila.get('telex_release') or '')[:20],
-        courier_number=str(fila.get('courier_number') or '')[:100],
-        formato_cajas=str(fila.get('formato_cajas') or '')[:100],
-        cantidad_cajas=fila.get('cantidad_cajas'),
-        peso=fila.get('peso'),
-        fact_act=str(fila.get('fact_act') or '')[:50],
-        deposito_a_pagar=deposito,
-        pagado_excel=pagado,
-        pago_liquidar=balance,
-        eta_actual=fila.get('eta_actual'),
-        fecha_zarpe=fila.get('fecha_zarpe'),
-        valor_factura_usd=valor_usd,
-        valor_factura_eur=fila.get('valor_factura_eur'),
-        flete_usd=fila.get('flete_usd') or Decimal('0'),
-        seguro_usd=fila.get('seguro_usd') or Decimal('0'),
-        gastos_extra_usd=fila.get('gastos_extra_usd') or Decimal('0'),
-        precio_venta_usd=fila.get('precio_venta_usd') if permitir_precios else None,
-        precio_venta_eur=fila.get('precio_venta_eur') if permitir_precios else None,
-        destino=str(fila.get('destino') or '')[:150],
-        metodo_importacion='NACIONALIZADO',
-        porcentaje_arancel=Decimal('6.00'),
-        estado='TRANSITO',
-        datos_excel=datos_excel,
+        numero_contenedor=num, estado='TRANSITO', **defaults,
     )
     result.creados += 1
 
-    # 4. Generar Pagos Históricos y Pendientes
     fecha_venc = contenedor.fecha_vencimiento_saldo()
-
-    if pagado > 0:
+    # "Pagado" y "Pago para liquidar saldo" son pagos realizados.
+    total_pagado_excel = pagado + pago_liquidar
+    if total_pagado_excel > 0:
         Pago.objects.create(
             contenedor=contenedor, tipo='DEPOSITO', estado='PAGADO',
-            monto_usd=pagado, metodo='TRANSFERENCIA',
+            monto_usd=total_pagado_excel, metodo='TRANSFERENCIA',
             fecha_pago=date.today(), creado_por=usuario,
             es_historico=True,
-            notas='Pago histórico importado desde Excel.'
+            notas=(
+                'Pagos ya realizados importados desde Excel: Pagado + '
+                'Pago para liquidar saldo.'
+            ),
         )
         result.pagos_historicos += 1
 
-    if deposito_pendiente > 0:
-        Pago.objects.create(
-            contenedor=contenedor, tipo='DEPOSITO', estado='PENDIENTE',
-            monto_usd=deposito_pendiente, fecha_vencimiento=fecha_venc,
-            creado_por=usuario,
-            notas='Depósito pendiente importado desde Excel.',
-        )
-        result.pagos_pendientes += 1
-
-    if balance > 0:
+    # "Pendiente de arribo" representa exclusivamente lo que falta pagar.
+    if pendiente_arribo > 0:
         Pago.objects.create(
             contenedor=contenedor, tipo='SALDO', estado='PENDIENTE',
-            monto_usd=balance, fecha_vencimiento=fecha_venc,
+            monto_usd=pendiente_arribo, fecha_vencimiento=fecha_venc,
             creado_por=usuario,
-            notas='Balance pendiente importado desde Excel.'
+            notas='Importe pendiente de arribo importado desde Excel.',
         )
         result.pagos_pendientes += 1

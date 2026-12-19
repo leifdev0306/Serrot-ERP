@@ -17,7 +17,7 @@
 <section class="dash-section" style="padding:32px;">
     <div class="kpi-grid" style="grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin-bottom:28px;">
         <div class="kpi-card"><div class="kpi-label">Valor CIF</div><div class="kpi-value">${{ ficha.valor_cif_usd|floatformat:2|intcomma }}</div></div>
-        <div class="kpi-card"><div class="kpi-label">Arancel ({{ ficha.porcentaje_arancel }}%)</div><div class="kpi-value">${{ ficha.arancel_usd|floatformat:2|intcomma }}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Arancel sobre factura importadora ({{ ficha.porcentaje_arancel }}%)</div><div class="kpi-value">${{ ficha.arancel_usd|floatformat:2|intcomma }}</div></div>
         <div class="kpi-card"><div class="kpi-label">ISV ({{ ficha.tasa_isv }}%)</div><div class="kpi-value">${{ ficha.impuesto_ventas_isv_usd|floatformat:2|intcomma }}</div></div>
         <div class="kpi-card"><div class="kpi-label">Costo total</div><div class="kpi-value">${{ ficha.costo_total_nacionalizacion_usd|floatformat:2|intcomma }}</div></div>
     </div>
@@ -51,6 +51,20 @@
                 {% if field.name == 'valor_fob_usd' or field.name == 'flete_internacional_usd' or field.name == 'seguro_internacional_usd' %}
                 <div class="field-enhanced">
                     <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+                    {% for error in field.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+
+        <div class="section-header"><h2><i class="fa-solid fa-file-invoice"></i> Facturas de importación</h2></div>
+        <p class="muted">Se registran por separado. La factura del contenedor alimenta el valor FOB/CIF; el arancel del {{ ficha.porcentaje_arancel }}% se calcula exclusivamente sobre la factura de la importadora en USD.</p>
+        <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:16px 0 28px;">
+            {% for field in form %}
+                {% if field.name == 'factura_importadora_usd' or field.name == 'factura_importadora_eur' %}
+                <div class="field-enhanced">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+                    {% if field.help_text %}<small class="muted">{{ field.help_text }}</small>{% endif %}
                     {% for error in field.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
                 </div>
                 {% endif %}

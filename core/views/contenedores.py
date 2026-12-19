@@ -112,7 +112,12 @@ def detalle_contenedor(request, pk):
     pagos = c.pagos.order_by('-fecha_creacion')
     incidencias = c.incidencias.order_by('-fecha_creacion')
     historial_precios = c.precios_historial.order_by('-fecha_creacion')[:20]
-    tracking_result = request.session.pop('tracking_result', None)
+    tracking_result = request.session.pop(f'tracking_result_{pk}', None)
+    datos_excel = c.datos_excel or {}
+    columnas_excel = [
+        item for item in datos_excel.get('columnas_originales', [])
+        if isinstance(item, dict) and str(item.get('valor', '')).strip()
+    ]
 
     return render(request, 'contenedores/detail.html', {
         'contenedor': c,
@@ -120,6 +125,8 @@ def detalle_contenedor(request, pk):
         'incidencias': incidencias,
         'historial_precios': historial_precios,
         'tracking_result': tracking_result,
+        'es_admin': _es_admin(request.user),
+        'columnas_excel': columnas_excel,
     })
 
 

@@ -16,6 +16,12 @@ def obtener_o_crear_ficha(contenedor: Contenedor, usuario: str = '') -> FichaCos
         creado_por=usuario,
         actor_economico='MIPYME',
         valor_fob_usd=Decimal(contenedor.valor_factura_usd or 0),
+        factura_importadora_usd=Decimal(
+            (contenedor.datos_excel or {}).get('factura_importadora_usd') or 0
+        ),
+        factura_importadora_eur=Decimal(
+            (contenedor.datos_excel or {}).get('factura_importadora_eur') or 0
+        ),
         flete_internacional_usd=Decimal(contenedor.flete_usd or 0),
         seguro_internacional_usd=Decimal(contenedor.seguro_usd or 0),
         otros_gastos_operativos_usd=Decimal(contenedor.gastos_extra_usd or 0),

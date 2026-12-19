@@ -116,6 +116,17 @@ class FichaCosto(models.Model):
         max_digits=12, decimal_places=4, default=Decimal('1'),
     )
     valor_fob_usd = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
+    # Segunda factura: importe facturado por la importadora. El arancel se calcula
+    # sobre la factura en USD, no sobre el CIF ni sobre la factura del contenedor.
+    factura_importadora_usd = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal('0'),
+        verbose_name='Factura de la importadora (USD)',
+        help_text='Base sobre la que se calcula el arancel aduanero.',
+    )
+    factura_importadora_eur = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal('0'),
+        verbose_name='Factura de la importadora (EUR)',
+    )
     flete_internacional_usd = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
     seguro_internacional_usd = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
     porcentaje_arancel = models.DecimalField(
@@ -148,7 +159,10 @@ class FichaCosto(models.Model):
 
     @property
     def arancel_usd(self):
-        return _r(self.valor_cif_usd * self.porcentaje_arancel / Decimal('100'))
+        return _r(
+            self.factura_importadora_usd
+            * self.porcentaje_arancel / Decimal('100')
+        )
 
     @property
     def base_impuesto_ventas_usd(self):
@@ -244,12 +258,17 @@ class FichaCosto(models.Model):
         )
 
     @property
-    def costo_total_nacionalizacion_usd(self):
+    def costo_total_sin_arancel_usd(self):
         return _r(
             self.valor_cif_usd
-            + self.total_tributos_aduaneros_usd
+            + self.impuesto_ventas_isv_usd
+            + self.tasa_servicios_aduaneros_usd
             + self.total_costos_operativos_usd
         )
+
+    @property
+    def costo_total_nacionalizacion_usd(self):
+        return _r(self.costo_total_sin_arancel_usd + self.arancel_usd)
 
     @property
     def ficha_completa(self):

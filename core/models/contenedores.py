@@ -57,7 +57,16 @@ class Contenedor(SoftDeleteModel):
         max_digits=14, decimal_places=2, default=0,
         help_text='Valor pagado histórico de la foto',
     )
-    pago_liquidar = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    pago_liquidar = models.DecimalField(
+        max_digits=14, decimal_places=2, default=0,
+        verbose_name='Pago para liquidar saldo (ya pagado)',
+        help_text='Importe que ya fue pagado para liquidar el saldo.',
+    )
+    pendiente_arribo = models.DecimalField(
+        max_digits=14, decimal_places=2, default=0,
+        verbose_name='Pendiente de arribo',
+        help_text='Importe que todavía falta pagar.',
+    )
     editado_manualmente = models.BooleanField(
         default=False,
         help_text='Si es True, el Excel no sobrescribirá este contenedor',
@@ -131,13 +140,8 @@ class Contenedor(SoftDeleteModel):
         return (self.datos_excel or {}).get('orden_full') or self.orden.numero
 
     def save(self, *args, **kwargs):
-        if self.metodo_importacion == 'NACIONALIZADO':
-            self.porcentaje_arancel = Decimal('6.00')
-        elif self.metodo_importacion in ('NO_NACIONALIZADO', 'TRANSITO'):
-            self.porcentaje_arancel = Decimal('0.00')
-        update_fields = kwargs.get('update_fields')
-        if update_fields is not None:
-            kwargs['update_fields'] = set(update_fields) | {'porcentaje_arancel'}
+        # El método de importación (AGENCIA_ESTATAL/MIPYME_DIRECTA) no es
+        # el estado aduanero. No se debe comparar con NACIONALIZADO aquí.
         return super().save(*args, **kwargs)
 
     # ------------------------------------------------------------------
@@ -173,8 +177,20 @@ class Contenedor(SoftDeleteModel):
         ficha = self.ficha_costo_obj
         if ficha is not None:
             return ficha.arancel_usd
+        base_importadora = Decimal(
+            (self.datos_excel or {}).get('factura_importadora_usd') or '0'
+        )
         return (
-            self.valor_factura_usd * self.porcentaje_arancel / Decimal('100')
+            base_importadora * self.porcentaje_arancel / Decimal('100')
+        ).quantize(Decimal('0.01'))
+
+    def calcular_costo_total_sin_arancel(self) -> Decimal:
+        ficha = self.ficha_costo_obj
+        if ficha is not None:
+            return ficha.costo_total_sin_arancel_usd
+        return (
+            self.valor_factura_usd + self.flete_usd + self.seguro_usd
+            + self.gastos_extra_usd
         ).quantize(Decimal('0.01'))
 
     def calcular_costo_total(self) -> Decimal:
@@ -182,8 +198,7 @@ class Contenedor(SoftDeleteModel):
         if ficha is not None:
             return ficha.costo_total_nacionalizacion_usd
         return (
-            self.valor_factura_usd + self.flete_usd + self.seguro_usd
-            + self.gastos_extra_usd + self.costo_arancel
+            self.calcular_costo_total_sin_arancel() + self.costo_arancel
         ).quantize(Decimal('0.01'))
 
     def calcular_margen(self) -> Decimal:

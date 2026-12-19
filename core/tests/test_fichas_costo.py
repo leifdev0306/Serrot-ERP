@@ -55,6 +55,7 @@ class CostSheetsAndSalePricesTest(TestCase):
         ficha.comision_agencia_estatal_usd = Decimal('4.00')
         ficha.flete_internacional_usd = Decimal('10.00')
         ficha.porcentaje_arancel = Decimal('10.00')
+        ficha.factura_importadora_usd = Decimal('110.00')
         ficha.tasa_isv = Decimal('5.00')
         ficha.save()
 
@@ -86,11 +87,11 @@ class CostSheetsAndSalePricesTest(TestCase):
         self.assertRedirects(response, '/contenedores/precios/')
         self.contenedor.refresh_from_db()
         self.assertEqual(self.contenedor.precio_venta_usd, Decimal('200.00'))
-        self.assertEqual(self.contenedor.calcular_margen(), Decimal('94.00'))
+        self.assertEqual(self.contenedor.calcular_margen(), Decimal('100.00'))
 
         page = self.client.get('/contenedores/precios/')
         self.assertContains(page, 'Ganancia estimada')
-        self.assertContains(page, '$94,00')
+        self.assertContains(page, '$100,00')
         self.assertTrue(PrecioHistorial.objects.filter(contenedor=self.contenedor).exists())
 
     def test_onat_is_a_prerequisite_before_cost_sheet(self):
@@ -126,6 +127,8 @@ class CostSheetsAndSalePricesTest(TestCase):
                 'puerto_entrada': 'MARIEL',
                 'tasa_cambio_cup_usd': '1',
                 'valor_fob_usd': '100',
+                'factura_importadora_usd': '0',
+                'factura_importadora_eur': '0',
                 'flete_internacional_usd': '0',
                 'seguro_internacional_usd': '0',
                 'porcentaje_arancel': '0',
@@ -159,6 +162,8 @@ class CostSheetsAndSalePricesTest(TestCase):
                 'puerto_entrada': 'MARIEL',
                 'tasa_cambio_cup_usd': '1',
                 'valor_fob_usd': '100',
+                'factura_importadora_usd': '0',
+                'factura_importadora_eur': '0',
                 'flete_internacional_usd': '0',
                 'seguro_internacional_usd': '0',
                 'porcentaje_arancel': '0',

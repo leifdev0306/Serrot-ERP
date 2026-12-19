@@ -1,7 +1,24 @@
 {% extends 'base.html' %}
 {% load humanize %}
 
-{% block title %}{{ contenedor.numero_contenedor }} · SERROT{% endblock %}
+{% block title %}{{ contenedor.numero_contenedor }} · SERROT
+{% if columnas_excel %}
+<section class="dash-section" style="margin-top:28px; padding:24px;">
+    <div class="section-header">
+        <h2><i class="fa-solid fa-file-excel" style="color:#16a34a;"></i> Información original del Excel</h2>
+        <span class="muted">Valores importados conservados para auditoría</span>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; margin-top:16px;">
+        {% for item in columnas_excel %}
+        <div class="detail-panel-row" style="display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:12px;">
+            <span class="label">{{ item.encabezado }}</span>
+            <span class="value" style="overflow-wrap:anywhere;">{{ item.valor }}</span>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+{% endblock %}
 
 {% block content %}
 <!-- HEADER PREMIUM -->
@@ -54,12 +71,12 @@
     <!-- Costo Total -->
     <div class="kpi-card primary-metric" style="position: relative; overflow: hidden; border-top: 3px solid var(--accent-primary);">
         <div style="position: absolute; top: -30px; right: -30px; opacity: 0.04; font-size: 140px; color: white; transform: rotate(15deg);"><i class="fa-solid fa-money-bill-wave"></i></div>
-        <div class="kpi-label" style="font-size: 12px; letter-spacing: 1px;">Costo Total de Importación</div>
+        <div class="kpi-label" style="font-size: 12px; letter-spacing: 1px;">Costo del contenedor · sin arancel</div>
         <div class="kpi-value" style="font-size: 36px; text-shadow: 0 0 24px var(--accent-glow); margin: 8px 0;">
-            ${{ contenedor.calcular_costo_total|floatformat:2|intcomma }}
+            ${{ contenedor.calcular_costo_total_sin_arancel|floatformat:2|intcomma }}
         </div>
         <div class="kpi-sub" style="display: flex; align-items: center; gap: 6px; background: rgba(59,130,246,0.15); padding: 4px 8px; border-radius: 6px; width: fit-content;">
-            <i class="fa-solid fa-receipt"></i> Arancel ({{ contenedor.porcentaje_arancel }}%) incluido
+            <i class="fa-solid fa-receipt"></i> Arancel calculado aparte en ficha de costos
         </div>
     </div>
 
@@ -79,6 +96,18 @@
         <div class="kpi-sub" style="margin-top: 8px;">
             {% if contenedor.pago_completo %}<i class="fa-solid fa-check-circle"></i> Totalmente Liquidado{% else %}<i class="fa-solid fa-clock"></i> Por liquidar{% endif %}
         </div>
+    </div>
+
+    <!-- Valores de pago procedentes del Excel -->
+    <div class="kpi-card" style="border-top:3px solid var(--warning);">
+        <div class="kpi-label">Pendiente de arribo · por pagar</div>
+        <div class="kpi-value" style="font-size:26px;">${{ contenedor.pendiente_arribo|floatformat:2|intcomma }}</div>
+        <div class="kpi-sub">Importe que todavía falta pagar</div>
+    </div>
+    <div class="kpi-card" style="border-top:3px solid var(--success);">
+        <div class="kpi-label">Pago para liquidar saldo · pagado</div>
+        <div class="kpi-value" style="font-size:26px;">${{ contenedor.pago_liquidar|floatformat:2|intcomma }}</div>
+        <div class="kpi-sub">Importe ya pagado</div>
     </div>
 
     <!-- Margen Estimado -->
@@ -241,8 +270,12 @@
                 <h2 style="font-size: 15px;"><i class="fa-solid fa-calculator"></i> Desglose de Costos</h2>
             </div>
             <div class="detail-panel-row">
-                <span class="label">Factura USD</span>
+                <span class="label">Factura del contenedor (USD)</span>
                 <span class="value amount">${{ contenedor.valor_factura_usd|floatformat:2|intcomma }}</span>
+            </div>
+            <div class="detail-panel-row">
+                <span class="label">Factura del contenedor (EUR)</span>
+                <span class="value amount">€{{ contenedor.valor_factura_eur|default:0|floatformat:2|intcomma }}</span>
             </div>
             <div class="detail-panel-row">
                 <span class="label">Flete</span>
@@ -284,6 +317,16 @@
                 {% endwith %}
             {% endif %}
             
+            {% if contenedor.ficha_costo_obj %}
+            <div class="detail-panel-row">
+                <span class="label">Factura de la importadora (USD)</span>
+                <span class="value amount">${{ contenedor.ficha_costo_obj.factura_importadora_usd|floatformat:2|intcomma }}</span>
+            </div>
+            <div class="detail-panel-row">
+                <span class="label">Factura de la importadora (EUR)</span>
+                <span class="value amount">€{{ contenedor.ficha_costo_obj.factura_importadora_eur|floatformat:2|intcomma }}</span>
+            </div>
+            {% endif %}
             <!-- ARANCEL DESTACADO -->
             <div class="detail-panel-row" style="background: rgba(245, 158, 11, 0.1); border: 1px dashed var(--warning); border-radius: 8px; margin-top: 8px; padding: 10px;">
                 <span class="label" style="color: var(--warning); font-weight: 700;">Arancel ({{ contenedor.porcentaje_arancel }}%)</span>
@@ -301,4 +344,21 @@
         </div>
     </div>
 </div>
+
+{% if columnas_excel %}
+<section class="dash-section" style="margin-top:28px; padding:24px;">
+    <div class="section-header">
+        <h2><i class="fa-solid fa-file-excel" style="color:#16a34a;"></i> Información original del Excel</h2>
+        <span class="muted">Valores importados conservados para auditoría</span>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; margin-top:16px;">
+        {% for item in columnas_excel %}
+        <div class="detail-panel-row" style="display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:12px;">
+            <span class="label">{{ item.encabezado }}</span>
+            <span class="value" style="overflow-wrap:anywhere;">{{ item.valor }}</span>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
 {% endblock %}
