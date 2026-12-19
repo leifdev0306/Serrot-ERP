@@ -71,13 +71,11 @@
     <!-- Costo Total -->
     <div class="kpi-card primary-metric" style="position: relative; overflow: hidden; border-top: 3px solid var(--accent-primary);">
         <div style="position: absolute; top: -30px; right: -30px; opacity: 0.04; font-size: 140px; color: white; transform: rotate(15deg);"><i class="fa-solid fa-money-bill-wave"></i></div>
-        <div class="kpi-label" style="font-size: 12px; letter-spacing: 1px;">Costo del contenedor · sin arancel</div>
+        <div class="kpi-label" style="font-size: 12px; letter-spacing: 1px;">Costo del contenedor</div>
         <div class="kpi-value" style="font-size: 36px; text-shadow: 0 0 24px var(--accent-glow); margin: 8px 0;">
             ${{ contenedor.calcular_costo_total_sin_arancel|floatformat:2|intcomma }}
         </div>
-        <div class="kpi-sub" style="display: flex; align-items: center; gap: 6px; background: rgba(59,130,246,0.15); padding: 4px 8px; border-radius: 6px; width: fit-content;">
-            <i class="fa-solid fa-receipt"></i> Arancel calculado aparte en ficha de costos
-        </div>
+        
     </div>
 
     <!-- Total Pagado -->
